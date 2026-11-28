@@ -2,9 +2,10 @@
 name = "rpi-hal"
 version = "0.1.0"
 edition = "2024"
-# The oldest Rust that builds it (the sdio crate uses let chains). The
-# `embassy` feature needs 1.100, which embassy's main branch requires.
-rust-version = "1.88"
+# The oldest Rust that builds it: nerdbank-gitversioning, in build.rs, needs
+# 1.95. The `embassy` feature needs 1.100, which embassy's main branch
+# requires.
+rust-version = "1.95"
 description = "Bare-metal drivers for the Raspberry Pi Zero 2 W (BCM2710)"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/zompinc/rpi-hal"
