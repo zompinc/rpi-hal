@@ -21,10 +21,11 @@ fn main() -> ! {
 
     writeln!(
         uart,
-        "\nrpi-hal {} blink: reached Rust {}.{:03} ms after power-on",
+        "\nrpi-hal {} blink: reached Rust {}.{:03} ms after power-on, core clock {} MHz",
         env!("CARGO_PKG_VERSION"),
         boot_us / 1000,
-        boot_us % 1000
+        boot_us % 1000,
+        uart.core_clock_hz() / 1_000_000
     )
     .ok();
 
