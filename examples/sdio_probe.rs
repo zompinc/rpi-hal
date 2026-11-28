@@ -14,7 +14,10 @@ use core::{
 };
 use embedded_hal::{delay::DelayNs, digital::OutputPin};
 use rpi_hal::{gpio, mini_uart::MiniUart, sdhci::Sdhci, timer};
-use sdio::{MmcError, sdio::SdioCard};
+use sdio::{
+    BlockReadCommand, BlockWriteCommand, BusWidth, ByteReadCommand, ByteWriteCommand,
+    ControlCommand, MmcBus, MmcError, sdio::SdioCard,
+};
 
 const ACT_LED: u8 = 29;
 const WL_ON: u8 = 41;
@@ -42,6 +45,27 @@ fn main() -> ! {
     writeln!(uart, "\nrpi-hal sdio_probe").ok();
 
     let result = block_on(probe(&mut uart));
+    if result.is_err() {
+        let [status, c0, c1, irq] = Sdhci::registers();
+        writeln!(
+            uart,
+            "SDHCI status={status:#010x} control0={c0:#010x} control1={c1:#010x} interrupt={irq:#010x}"
+        )
+        .ok();
+        // SAFETY: GPIO function-select and level registers, read only.
+        let gpio = |off: usize| unsafe {
+            core::ptr::read_volatile((rpi_hal::PERIPHERAL_BASE + 0x20_0000 + off) as *const u32)
+        };
+        writeln!(
+            uart,
+            "GPFSEL3={:#010x} GPFSEL4={:#010x} GPFSEL5={:#010x} GPLEV1={:#010x}",
+            gpio(0x0C),
+            gpio(0x10),
+            gpio(0x14),
+            gpio(0x38)
+        )
+        .ok();
+    }
     match result {
         Ok(()) => writeln!(uart, "PASS").ok(),
         Err(e) => writeln!(uart, "FAIL: {e:?}").ok(),
@@ -90,7 +114,7 @@ async fn probe(uart: &mut MiniUart) -> Result<(), MmcError> {
     .ok();
 
     let start = timer::now_us();
-    let mut card = SdioCard::new(bus, timer::Delay, 25_000_000).await?;
+    let mut card = SdioCard::new(Trace(bus), timer::Delay, 25_000_000).await?;
     writeln!(uart, "card up in {} us", timer::now_us() - start).ok();
 
     let cccr_rev = card.cmd52_read(FUNC_BUS, 0x00).await?;
@@ -135,6 +159,99 @@ async fn probe(uart: &mut MiniUart) -> Result<(), MmcError> {
         Ok(())
     } else {
         Err(MmcError::Other)
+    }
+}
+
+/// Logs every bus operation and its outcome on the console.
+struct Trace<B>(B);
+
+fn log<T>(what: &str, index: u8, arg: u32, r: &Result<T, MmcError>) {
+    let mut out = MiniUart::steal();
+    match r {
+        Ok(_) => writeln!(out, "  {what} CMD{index} arg={arg:#010x} ok").ok(),
+        Err(e) => writeln!(out, "  {what} CMD{index} arg={arg:#010x} {e:?}").ok(),
+    };
+}
+
+impl<B: MmcBus> MmcBus for Trace<B> {
+    async fn send_command<'a, C: ControlCommand + 'a>(
+        &mut self,
+        cmd: C,
+    ) -> Result<C::Resp<'a>, MmcError> {
+        let (i, a) = (cmd.index(), cmd.arg());
+        let r = self.0.send_command(cmd).await;
+        log("cmd", i, a, &r);
+        r
+    }
+
+    async fn read_blocks<'a, C: BlockReadCommand + 'a>(
+        &mut self,
+        cmd: C,
+        auto_stop: bool,
+    ) -> Result<C::Resp<'a>, MmcError> {
+        let (i, a) = (cmd.index(), cmd.arg());
+        let r = self.0.read_blocks(cmd, auto_stop).await;
+        log("rdblk", i, a, &r);
+        r
+    }
+
+    async fn write_blocks<'a, C: BlockWriteCommand + 'a>(
+        &mut self,
+        cmd: C,
+        auto_stop: bool,
+    ) -> Result<C::Resp<'a>, MmcError> {
+        let (i, a) = (cmd.index(), cmd.arg());
+        let r = self.0.write_blocks(cmd, auto_stop).await;
+        log("wrblk", i, a, &r);
+        r
+    }
+
+    async fn read_bytes<'a, C: ByteReadCommand + 'a>(
+        &mut self,
+        cmd: C,
+    ) -> Result<C::Resp<'a>, MmcError> {
+        let (i, a) = (cmd.index(), cmd.arg());
+        let r = self.0.read_bytes(cmd).await;
+        log("rdbyte", i, a, &r);
+        r
+    }
+
+    async fn write_bytes<'a, C: ByteWriteCommand + 'a>(
+        &mut self,
+        cmd: C,
+    ) -> Result<C::Resp<'a>, MmcError> {
+        let (i, a) = (cmd.index(), cmd.arg());
+        let r = self.0.write_bytes(cmd).await;
+        log("wrbyte", i, a, &r);
+        r
+    }
+
+    async fn init_idle(&mut self, hz: u32) -> Result<(), MmcError> {
+        let r = self.0.init_idle(hz).await;
+        writeln!(MiniUart::steal(), "  init_idle {hz} Hz: {r:?}").ok();
+        r
+    }
+
+    async fn wait_for_event(&mut self) -> Result<(), MmcError> {
+        self.0.wait_for_event().await
+    }
+
+    fn set_bus(&mut self, width: BusWidth, hz: u32) -> Result<(), MmcError> {
+        let r = self.0.set_bus(width, hz);
+        writeln!(MiniUart::steal(), "  set_bus {width:?} {hz} Hz: {r:?}").ok();
+        r
+    }
+
+    fn supports_mmc(&self) -> bool {
+        self.0.supports_mmc()
+    }
+
+    fn supports_bus_width(&self) -> BusWidth {
+        self.0.supports_bus_width()
+    }
+
+    fn supports_frequency(&self) -> u32 {
+        self.0.supports_frequency()
     }
 }
 

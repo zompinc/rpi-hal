@@ -52,6 +52,9 @@ const C0_DWIDTH_4: u32 = 1 << 1;
 const C0_HS_EN: u32 = 1 << 2;
 /// SDHCI power control: bus power on at 3.3 V.
 const C0_POWER_3V3: u32 = 0b1111 << 8;
+/// Card-detect test mode, reporting a card as inserted: the WiFi chip is
+/// soldered down and there is no card-detect line.
+const C0_CD_FORCE_INSERTED: u32 = 0b11 << 6;
 
 // CONTROL1
 const C1_CLK_INTLEN: u32 = 1 << 0;
@@ -75,6 +78,9 @@ const INT_DCRC_ERR: u32 = 1 << 21;
 const INT_ERROR_MASK: u32 = 0xFFFF_0000 | INT_ERR;
 
 const SDIO_PINS: core::ops::RangeInclusive<u8> = 34..=39;
+/// The SD card slot. The boot firmware can leave it on this controller too
+/// (alt3), where it fights the WiFi chip for the bus.
+const SD_CARD_PINS: core::ops::RangeInclusive<u8> = 48..=53;
 const SDIO_CLK_PIN: u8 = 34;
 
 const CMD_TIMEOUT_US: u64 = 100_000;
@@ -91,9 +97,14 @@ pub struct Sdhci {
 }
 
 impl Sdhci {
-    /// Routes GPIO 34-39 to the controller and reads its base clock from the
-    /// firmware. The bus stays off until [`MmcBus::init_idle`].
+    /// Routes GPIO 34-39 to the controller, moves the SD card slot (GPIO
+    /// 48-53) over to the `sdhost` controller as Linux has it, and reads the
+    /// base clock from the firmware. The bus stays off until
+    /// [`MmcBus::init_idle`].
     pub fn new() -> Result<Self, MmcError> {
+        for pin in SD_CARD_PINS {
+            gpio::set_function(pin, gpio::Function::Alt0);
+        }
         for pin in SDIO_PINS {
             let pull = if pin == SDIO_CLK_PIN {
                 gpio::Pull::None
@@ -124,6 +135,11 @@ impl Sdhci {
     /// The `SLOTISR_VER` register: vendor and SDHCI spec version.
     pub fn version(&self) -> u32 {
         mmio::read(SLOTISR_VER)
+    }
+
+    /// STATUS, CONTROL0, CONTROL1 and INTERRUPT, for diagnostics.
+    pub fn registers() -> [u32; 4] {
+        [STATUS, CONTROL0, CONTROL1, INTERRUPT].map(mmio::read)
     }
 
     fn write(&self, reg: usize, value: u32) {
@@ -412,7 +428,7 @@ impl MmcBus for Sdhci {
         self.write(IRPT_MASK, 0xFFFF_FFFF);
         self.write(INTERRUPT, 0xFFFF_FFFF);
         self.set_clock(hz)?;
-        self.write(CONTROL0, C0_POWER_3V3);
+        self.write(CONTROL0, C0_CD_FORCE_INSERTED | C0_POWER_3V3);
         Ok(())
     }
 
