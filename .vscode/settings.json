@@ -1,0 +1,6 @@
+{
+  // The crate only builds for the bare-metal target, which has no test
+  // harness, so check the library and examples only.
+  "rust-analyzer.check.allTargets": false,
+  "rust-analyzer.cargo.allTargets": false
+}

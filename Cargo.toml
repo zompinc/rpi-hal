@@ -1,0 +1,27 @@
+[package]
+name = "rpi-hal"
+version = "0.1.0"
+edition = "2024"
+description = "Bare-metal drivers for the Raspberry Pi Zero 2 W (BCM2710)"
+license = "MIT"
+repository = "https://github.com/zompinc/rpi-hal"
+keywords = ["raspberry-pi", "bare-metal", "no-std", "embedded", "bcm2710"]
+categories = ["embedded", "no-std", "hardware-support"]
+
+[dependencies]
+embedded-hal = "1.0.0"
+
+[features]
+default = ["rt"]
+# Boot code (`_start`), the linker script and the `entry!` macro.
+rt = []
+
+[profile.release]
+debug = true
+lto = true
+codegen-units = 1
+opt-level = "s"
+
+[profile.dev]
+# Unoptimized code is large and slow enough to skew delays noticeably.
+opt-level = 1

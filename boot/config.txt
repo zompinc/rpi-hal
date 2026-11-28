@@ -1,0 +1,13 @@
+# Bare-metal boot of kernel8.img on the Pi Zero 2 W.
+
+# Start the Cortex-A53 in AArch64 and load kernel8.img at 0x80000.
+arm_64bit=1
+kernel=kernel8.img
+
+# Holds the VPU core clock at 250 MHz, which the mini UART's baud rate
+# depends on, and routes the mini UART to GPIO 14/15.
+enable_uart=1
+
+# Shave boot time.
+boot_delay=0
+disable_splash=1

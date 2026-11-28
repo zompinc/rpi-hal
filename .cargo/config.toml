@@ -1,0 +1,9 @@
+[build]
+# Soft-float: the firmware may leave FP/SIMD trapped at EL2, and nothing here
+# needs floating point yet.
+target = "aarch64-unknown-none-softfloat"
+
+[target.aarch64-unknown-none-softfloat]
+# With the MMU off all memory is Device memory, where unaligned accesses
+# fault; this target already builds with +strict-align, so none are emitted.
+rustflags = ["-C", "link-arg=-Tlink.x"]

@@ -1,0 +1,14 @@
+# Cargo build output
+/target/
+
+# Boot images and downloaded Pi firmware, made by scripts/build-image.sh
+/artifacts/
+
+# Node tooling for the pre-commit hook
+node_modules/
+
+# Shared run and build configurations; personal editor settings stay local.
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/tasks.json
+!/.vscode/extensions.json

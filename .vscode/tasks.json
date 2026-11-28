@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "detail": "Builds an example as kernel8.img and assembles artifacts/sd/",
+      "type": "process",
+      "command": "bash",
+      "args": ["${workspaceFolder}/scripts/build-image.sh", "${input:example}"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "lint: clippy",
+      "type": "process",
+      "command": "cargo",
+      "args": ["clippy", "--release", "--examples", "--", "-D", "warnings"],
+      "problemMatcher": ["$rustc"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "example",
+      "type": "pickString",
+      "description": "Example to build",
+      "options": ["blink"],
+      "default": "blink"
+    }
+  ]
+}
