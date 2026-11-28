@@ -56,7 +56,7 @@ pub async fn start(
     // Raspberry Pi's CLM for this chip has no worldwide "XX" (its NVRAM says
     // ccode=ALL), so the default country fails with BCME_BADARG: name one.
     let mut config = cyw43::Config::default();
-    config.country = cyw43::countries::CANADA;
+    config.country = cyw43::countries::UNITED_STATES;
     control.init(CLM, config).await;
     let mac = control.address().await;
     writeln!(
