@@ -1,9 +1,16 @@
 //! Boot code: the image's entry point and the `entry!` macro.
 //!
 //! `_start` keeps core 0, sets the stack, zeroes `.bss`, turns on the MMU
-//! and caches ([`crate::mmu`]) and calls the function named in `entry!`. Any other core that arrives here waits
-//! forever; the stock armstub normally keeps them in its spin table.
+//! and caches ([`crate::mmu`]) and calls the function named in `entry!`.
+//! Any other core that arrives here waits forever; the stock armstub
+//! normally keeps them in its spin table.
 
+// `global_asm!` takes no attributes of its own, so the module opts in.
+#![allow(unsafe_code)]
+
+// SAFETY: the firmware jumps here with the MMU off and nothing else
+// running; the code only touches the stack and `.bss` the linker script
+// reserves, then hands over to Rust.
 core::arch::global_asm!(
     r#"
 .section .text._start, "ax"
@@ -46,6 +53,10 @@ _start:
 #[macro_export]
 macro_rules! entry {
     ($path:path) => {
+        // SAFETY: `_start` calls this symbol, and only this crate's macro
+        // defines it, once per program.
+        #[allow(unsafe_code)]
+        #[doc(hidden)]
         #[unsafe(export_name = "__rpi_hal_main")]
         pub extern "C" fn __rpi_hal_main() -> ! {
             let f: fn() -> ! = $path;

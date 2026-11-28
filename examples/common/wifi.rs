@@ -26,6 +26,7 @@ type Runner = cyw43::Runner<'static, cyw43::SdioBus<Sdhci>, cyw43::Cyw43430>;
 pub async fn start(
     spawner: Spawner,
 ) -> Result<(cyw43::Control<'static>, cyw43::NetDriver<'static>), &'static str> {
+    static STATE: StaticCell<cyw43::State> = StaticCell::new();
     let mut uart = MiniUart::steal();
 
     // The 32 kHz sleep clock on GPCLK2, then a power cycle through WL_ON.
@@ -38,7 +39,6 @@ pub async fn start(
     Timer::after_millis(250).await;
 
     let bus = Sdhci::new().map_err(|_| "no SDHCI base clock")?;
-    static STATE: StaticCell<cyw43::State> = StaticCell::new();
     let state = STATE.init(cyw43::State::new());
 
     let start = timer::now_us();

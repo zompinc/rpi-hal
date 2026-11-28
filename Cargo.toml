@@ -44,6 +44,22 @@ embassy = [
 name = "wifi_scan"
 required-features = ["embassy"]
 
+[[example]]
+name = "wifi_ap"
+required-features = ["embassy"]
+
+[lints.rust]
+# A driver crate: each unsafe block opts in locally with its SAFETY comment.
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Drivers implement async traits (sdio's MmcBus, embedded-hal-async) by
+# polling the hardware, so their async methods often have nothing to await.
+unused_async_trait_impl = "allow"
+
 [profile.release]
 debug = true
 lto = true
@@ -53,7 +69,3 @@ opt-level = "s"
 [profile.dev]
 # Unoptimized code is large and slow enough to skew delays noticeably.
 opt-level = 1
-
-[[example]]
-name = "wifi_ap"
-required-features = ["embassy"]

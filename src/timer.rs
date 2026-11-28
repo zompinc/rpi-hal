@@ -8,6 +8,7 @@ const CHI: usize = BASE + 0x08;
 
 /// Microseconds since the system timer started (at power-on, before the GPU
 /// firmware runs), so it also measures how long booting took.
+#[must_use]
 pub fn now_us() -> u64 {
     loop {
         let hi = mmio::read(CHI);

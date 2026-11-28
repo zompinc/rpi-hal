@@ -18,13 +18,21 @@ pub const PIN_COUNT: u8 = 54;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Function {
+    /// A digital input.
     Input = 0b000,
+    /// A digital output.
     Output = 0b001,
+    /// Alternate function 0 (the BCM2835 peripherals manual lists each pin's).
     Alt0 = 0b100,
+    /// Alternate function 1.
     Alt1 = 0b101,
+    /// Alternate function 2.
     Alt2 = 0b110,
+    /// Alternate function 3.
     Alt3 = 0b111,
+    /// Alternate function 4.
     Alt4 = 0b011,
+    /// Alternate function 5.
     Alt5 = 0b010,
 }
 
@@ -32,12 +40,19 @@ pub enum Function {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Pull {
+    /// No resistor: the pin floats unless driven.
     None = 0,
+    /// Pulled to ground.
     Down = 1,
+    /// Pulled to 3.3 V.
     Up = 2,
 }
 
 /// Selects the function of pin `pin`.
+///
+/// # Panics
+///
+/// If `pin` is not below [`PIN_COUNT`].
 pub fn set_function(pin: u8, function: Function) {
     assert!(pin < PIN_COUNT);
     let reg = GPFSEL0 + 4 * usize::from(pin / 10);
@@ -47,6 +62,10 @@ pub fn set_function(pin: u8, function: Function) {
 }
 
 /// Sets the pull resistor of pin `pin`, using the BCM2837 `GPPUD` sequence.
+///
+/// # Panics
+///
+/// If `pin` is not below [`PIN_COUNT`].
 pub fn set_pull(pin: u8, pull: Pull) {
     assert!(pin < PIN_COUNT);
     let clk = GPPUDCLK0 + 4 * usize::from(pin / 32);
@@ -72,6 +91,11 @@ pub struct Output {
 
 impl Output {
     /// Switches pin `pin` to output, driving it low.
+    ///
+    /// # Panics
+    ///
+    /// If `pin` is not below [`PIN_COUNT`].
+    #[must_use]
     pub fn new(pin: u8) -> Self {
         let out = Self { pin };
         out.write(false);
@@ -80,6 +104,7 @@ impl Output {
     }
 
     /// The pin number.
+    #[must_use]
     pub fn pin(&self) -> u8 {
         self.pin
     }

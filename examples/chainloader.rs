@@ -38,6 +38,8 @@ const MAX_SIZE: usize = LOADER_ADDR - PROGRAM_ADDR;
 
 rpi_hal::entry!(main);
 
+// The jump into the loaded program is the one unsafe block here.
+#[allow(unsafe_code)]
 fn main() -> ! {
     let mut uart = MiniUart::new(BAUD);
     writeln!(uart, "\nrpi-hal chainloader {}", env!("CARGO_PKG_VERSION")).ok();
@@ -137,6 +139,7 @@ fn read_u32(uart: &mut MiniUart) -> Option<u32> {
 }
 
 /// Receives `size` bytes to [`PROGRAM_ADDR`], returning their CRC-32.
+#[allow(unsafe_code)]
 fn receive(uart: &mut MiniUart, size: usize) -> Option<u32> {
     let mut crc = !0u32;
     for i in 0..size {

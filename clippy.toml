@@ -1,0 +1,3 @@
+# Names that are not code, so clippy's doc_markdown should not ask for
+# backticks; ".." keeps clippy's own list.
+doc-valid-idents = ["MSBuild", "WiFi", ".."]

@@ -1,4 +1,4 @@
-//! The Arasan SDHCI controller ("EMMC" at 0x3F30_0000) as an
+//! The Arasan SDHCI controller ("EMMC" at `0x3F30_0000`) as an
 //! [`sdio::MmcBus`], for the on-board WiFi chip on GPIO 34-39.
 //!
 //! Transfers use PIO with the controller's status bits polled, so the
@@ -101,6 +101,10 @@ impl Sdhci {
     /// 48-53) over to the `sdhost` controller as Linux has it, and reads the
     /// base clock from the firmware. The bus stays off until
     /// [`MmcBus::init_idle`].
+    ///
+    /// # Errors
+    ///
+    /// [`MmcError::Other`] if the firmware does not report the base clock.
     pub fn new() -> Result<Self, MmcError> {
         for pin in SD_CARD_PINS {
             gpio::set_function(pin, gpio::Function::Alt0);
@@ -123,16 +127,19 @@ impl Sdhci {
     }
 
     /// The controller's input clock, in Hz.
+    #[must_use]
     pub fn base_clock_hz(&self) -> u32 {
         self.base_clock_hz
     }
 
     /// The SD clock currently driven on the bus, in Hz (0 when off).
+    #[must_use]
     pub fn sd_clock_hz(&self) -> u32 {
         self.sd_clock_hz
     }
 
     /// The `SLOTISR_VER` register: vendor and SDHCI spec version.
+    #[must_use]
     pub fn version(&self) -> u32 {
         mmio::read(SLOTISR_VER)
     }
@@ -209,7 +216,7 @@ impl Sdhci {
         self.write(ARG1, arg);
         self.write(CMDTM, tm);
 
-        let irq = self.wait_irq(INT_CMD_DONE, CMD_TIMEOUT_US)?;
+        let irq = Self::wait_irq(INT_CMD_DONE, CMD_TIMEOUT_US)?;
         if irq & INT_ERROR_MASK != 0 {
             self.write(INTERRUPT, irq);
             self.reset(C1_SRST_CMD)?;
@@ -248,7 +255,8 @@ impl Sdhci {
         Ok(R::from_words(&words))
     }
 
-    fn wait_irq(&mut self, bits: u32, timeout_us: u64) -> Result<u32, MmcError> {
+    /// Waits for any of `bits`, or an error, in the interrupt status.
+    fn wait_irq(bits: u32, timeout_us: u64) -> Result<u32, MmcError> {
         let start = timer::now_us();
         loop {
             let irq = mmio::read(INTERRUPT);
@@ -262,7 +270,7 @@ impl Sdhci {
     }
 
     fn wait_data_done(&mut self) -> Result<(), MmcError> {
-        let irq = self.wait_irq(INT_DATA_DONE, DATA_TIMEOUT_US);
+        let irq = Self::wait_irq(INT_DATA_DONE, DATA_TIMEOUT_US);
         self.finish_data(irq)
     }
 
@@ -290,10 +298,11 @@ impl Sdhci {
     }
 
     fn setup_data(&mut self, block_size: usize, blocks: u32) -> Result<(), MmcError> {
-        if block_size == 0 || block_size > 1024 || blocks == 0 || blocks > 0xFFFF {
+        let size = u32::try_from(block_size).map_err(|_| MmcError::BlockSize)?;
+        if size == 0 || size > 1024 || blocks == 0 || blocks > 0xFFFF {
             return Err(MmcError::BlockSize);
         }
-        self.write(BLKSIZECNT, blocks << 16 | block_size as u32);
+        self.write(BLKSIZECNT, blocks << 16 | size);
         Ok(())
     }
 
@@ -322,7 +331,7 @@ impl Sdhci {
         self.setup_data(block_size, blocks)?;
         let resp = self.command::<R>(index, arg, Self::data_flags(blocks, true))?;
         for block in buf.chunks_mut(block_size) {
-            match self.wait_irq(INT_READ_RDY, DATA_TIMEOUT_US) {
+            match Self::wait_irq(INT_READ_RDY, DATA_TIMEOUT_US) {
                 Ok(irq) if irq & INT_ERROR_MASK == 0 => self.write(INTERRUPT, INT_READ_RDY),
                 irq => return self.finish_data(irq).map(|()| resp),
             }
@@ -349,7 +358,7 @@ impl Sdhci {
         self.setup_data(block_size, blocks)?;
         let resp = self.command::<R>(index, arg, Self::data_flags(blocks, false))?;
         for block in buf.chunks(block_size) {
-            match self.wait_irq(INT_WRITE_RDY, DATA_TIMEOUT_US) {
+            match Self::wait_irq(INT_WRITE_RDY, DATA_TIMEOUT_US) {
                 Ok(irq) if irq & INT_ERROR_MASK == 0 => self.write(INTERRUPT, INT_WRITE_RDY),
                 irq => return self.finish_data(irq).map(|()| resp),
             }
