@@ -1,10 +1,12 @@
 //! The auxiliary mini UART on GPIO 14 (TX) and 15 (RX), used as the debug
 //! console. The PL011 stays free for the Bluetooth HCI link.
 //!
-//! The mini UART's baud rate follows the VPU core clock, so `config.txt`
-//! needs `enable_uart=1`, which holds that clock at 250 MHz.
+//! The mini UART's baud rate follows the VPU core clock. `config.txt` needs
+//! `enable_uart=1` so the firmware holds that clock steady. The divisor comes
+//! from the firmware's *measured* core clock: on a Zero 2 W the clock runs at
+//! 400 MHz while the plain get-rate call still reports 250 MHz.
 
-use crate::{PERIPHERAL_BASE, gpio, mmio};
+use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio};
 use core::fmt;
 
 const BASE: usize = PERIPHERAL_BASE + 0x21_5000;
@@ -21,15 +23,17 @@ const MU_BAUD: usize = BASE + 0x68;
 const LSR_DATA_READY: u32 = 1 << 0;
 const LSR_TX_EMPTY: u32 = 1 << 5;
 
-/// VPU core clock with `enable_uart=1`.
-pub const CORE_CLOCK_HZ: u32 = 250_000_000;
+/// Core clock assumed if the firmware does not report one.
+const FALLBACK_CORE_CLOCK_HZ: u32 = 250_000_000;
 
 const TX_PIN: u8 = 14;
 const RX_PIN: u8 = 15;
 
 /// The mini UART, 8N1, no flow control.
 #[derive(Debug)]
-pub struct MiniUart(());
+pub struct MiniUart {
+    core_clock_hz: u32,
+}
 
 impl MiniUart {
     /// Takes GPIO 14 and 15 and starts the UART at `baud`.
@@ -40,7 +44,11 @@ impl MiniUart {
         mmio::write(MU_LCR, 0b11); // 8-bit
         mmio::write(MU_MCR, 0);
         mmio::write(MU_IIR, 0xC6); // clear both FIFOs
-        mmio::write(MU_BAUD, CORE_CLOCK_HZ / (8 * baud) - 1);
+        let core_clock_hz =
+            mailbox::measured_clock_rate(mailbox::Clock::Core).unwrap_or(FALLBACK_CORE_CLOCK_HZ);
+        // Divisor rounded to nearest: baud = core / (8 * (reg + 1)).
+        let reg = (core_clock_hz + 4 * baud) / (8 * baud) - 1;
+        mmio::write(MU_BAUD, reg);
 
         for pin in [TX_PIN, RX_PIN] {
             gpio::set_pull(pin, gpio::Pull::None);
@@ -48,7 +56,12 @@ impl MiniUart {
         }
 
         mmio::write(MU_CNTL, 0b11); // receiver and transmitter on
-        Self(())
+        Self { core_clock_hz }
+    }
+
+    /// The VPU core clock the baud rate was derived from, in Hz.
+    pub fn core_clock_hz(&self) -> u32 {
+        self.core_clock_hz
     }
 
     /// Sends one byte, waiting for room in the FIFO.
