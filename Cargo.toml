@@ -79,15 +79,15 @@ opt-level = 1
 # To work on local checkouts, point these at them with
 # `path = ".../embassy/cyw43"` and so on, and don't commit that.
 [patch.crates-io]
-cyw43 = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-executor = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-futures = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-net = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-net-driver-channel = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-sync = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-time = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-time-driver = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
-embassy-time-queue-utils = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+cyw43 = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-executor = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-futures = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-net = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-net-driver-channel = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-sync = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-time = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-time-driver = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
+embassy-time-queue-utils = { git = "https://github.com/virzak/embassy", rev = "3aea92eddd02e4255a1989b95e9261241cc7e7f6" }
 
 [patch."https://github.com/embassy-rs/xarxa"]
 xarxa = { git = "https://github.com/virzak/xarxa", rev = "ff5769fb1b03318aa3f7659faedb287fce776c7d" }
