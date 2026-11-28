@@ -11,6 +11,7 @@ pub mod mini_uart;
 mod mmio;
 #[cfg(feature = "rt")]
 pub mod rt;
+pub mod sdhci;
 pub mod timer;
 
 /// ARM physical address of the peripheral window (bus address 0x7E00_0000).
