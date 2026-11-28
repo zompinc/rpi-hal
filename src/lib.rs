@@ -12,6 +12,7 @@ pub mod mailbox;
 pub mod mini_uart;
 mod mmio;
 pub mod mmu;
+pub mod rng;
 #[cfg(feature = "rt")]
 pub mod rt;
 pub mod sdhci;
