@@ -6,7 +6,7 @@ edition = "2024"
 # `embassy` feature needs 1.100, which embassy's main branch requires.
 rust-version = "1.88"
 description = "Bare-metal drivers for the Raspberry Pi Zero 2 W (BCM2710)"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/zompinc/rpi-hal"
 keywords = ["raspberry-pi", "bare-metal", "no-std", "embedded", "bcm2710"]
 categories = ["embedded", "no-std", "hardware-support"]

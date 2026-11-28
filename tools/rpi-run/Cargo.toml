@@ -3,7 +3,7 @@ name = "rpi-run"
 version = "0.1.0"
 edition = "2024"
 description = "Cargo runner: sends a program to the rpi-hal chainloader over serial and shows its console"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/zompinc/rpi-hal"
 publish = false
 
