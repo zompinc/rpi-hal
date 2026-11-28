@@ -2,24 +2,35 @@
 //! 0x80000 and jumps to it. Runs at 0x2000000 (`kernel_address` in
 //! config.txt), out of the way of the program it loads.
 //!
-//! Protocol, at [`BAUD`]; `scripts/load.py` is the host side:
+//! Protocol; `tools/rpi-run` is the host side. Numbers are little-endian
+//! u32s.
 //!
-//! 1. The loader sends `\x03\x03\x03` every 500 ms while it waits.
-//! 1. The host sends `LOAD`, then the size as a little-endian u32.
-//! 1. The loader answers `OK`, or `SZ` if the program does not fit.
-//! 1. The host sends the program, then its CRC-32 (IEEE) as a little-endian
-//!    u32.
-//! 1. The loader answers `GO` and jumps, or `CR` on a CRC mismatch and waits
-//!    again.
+//! 1. At [`BAUD`], the loader sends `\x03\x03\x03` every 500 ms while it
+//!    waits.
+//! 1. The host sends `LOAD`, the program's size and a transfer baud rate.
+//! 1. The loader answers `OK`, or `SZ` if the program does not fit or the
+//!    rate is not one it offers, then both switch to the transfer rate.
+//! 1. The host sends the program, then its CRC-32 (IEEE).
+//! 1. The loader answers `GO`, or `CR` on a CRC mismatch, still at the
+//!    transfer rate. Both switch back to [`BAUD`]. On `GO` the loader waits
+//!    [`HANDOVER_MS`] so the host is listening at the console rate, then
+//!    jumps.
+//!
+//! A pause of a second in the middle of a transfer abandons it.
 
 #![no_std]
 #![no_main]
 
 use core::fmt::Write;
+use embedded_hal::delay::DelayNs;
 use rpi_hal::{mini_uart::MiniUart, timer};
 
-/// The console rate, so the host keeps one port open from load to output.
+/// The console rate, which programs use too.
 const BAUD: u32 = 115_200;
+/// Transfer rates the loader accepts.
+const TRANSFER_BAUDS: [u32; 3] = [115_200, 460_800, 921_600];
+const HANDOVER_MS: u32 = 100;
+const IDLE_TIMEOUT_US: u64 = 1_000_000;
 const PROGRAM_ADDR: usize = 0x8_0000;
 /// The loader's own load address; the program must end below it.
 const LOADER_ADDR: usize = 0x200_0000;
@@ -31,31 +42,38 @@ fn main() -> ! {
     let mut uart = MiniUart::new(BAUD);
     writeln!(uart, "\nrpi-hal chainloader {}", env!("CARGO_PKG_VERSION")).ok();
 
+    let mut delay = timer::Delay;
     loop {
+        uart.set_baud(BAUD);
         wait_for_sync(&mut uart);
-        let size = u32::from_le_bytes(read_array(&mut uart)) as usize;
-        if size == 0 || size > MAX_SIZE {
+        let (Some(size), Some(rate)) = (read_u32(&mut uart), read_u32(&mut uart)) else {
+            continue;
+        };
+        let size = size as usize;
+        if size == 0 || size > MAX_SIZE || !TRANSFER_BAUDS.contains(&rate) {
             uart.write_str("SZ").ok();
             continue;
         }
         uart.write_str("OK").ok();
+        uart.flush();
+        uart.set_baud(rate);
 
-        let mut crc = !0u32;
-        for i in 0..size {
-            let byte = read_byte(&mut uart);
-            crc = crc32_update(crc, byte);
-            // SAFETY: PROGRAM_ADDR..PROGRAM_ADDR + MAX_SIZE is free RAM below
-            // this loader's image, and size <= MAX_SIZE.
-            unsafe { ((PROGRAM_ADDR + i) as *mut u8).write_volatile(byte) };
-        }
-        let expected = u32::from_le_bytes(read_array(&mut uart));
-        if !crc != expected {
+        let Some(crc) = receive(&mut uart, size) else {
+            continue;
+        };
+        let Some(expected) = read_u32(&mut uart) else {
+            continue;
+        };
+        if crc != expected {
             uart.write_str("CR").ok();
+            uart.flush();
             continue;
         }
 
         uart.write_str("GO").ok();
         uart.flush();
+        delay.delay_ms(HANDOVER_MS);
+        uart.set_baud(BAUD);
         // The program sits in the data cache; make it visible to instruction
         // fetch. The program's `_start` takes over the MMU with its own
         // identity-mapped tables.
@@ -97,16 +115,38 @@ fn wait_for_sync(uart: &mut MiniUart) {
     }
 }
 
-fn read_byte(uart: &mut MiniUart) -> u8 {
+/// Waits for a byte, giving up after [`IDLE_TIMEOUT_US`] of silence.
+fn read_byte(uart: &mut MiniUart) -> Option<u8> {
+    let start = timer::now_us();
     loop {
         if let Some(byte) = uart.read_byte() {
-            return byte;
+            return Some(byte);
+        }
+        if timer::now_us() - start > IDLE_TIMEOUT_US {
+            return None;
         }
     }
 }
 
-fn read_array(uart: &mut MiniUart) -> [u8; 4] {
-    core::array::from_fn(|_| read_byte(uart))
+fn read_u32(uart: &mut MiniUart) -> Option<u32> {
+    let mut bytes = [0u8; 4];
+    for b in &mut bytes {
+        *b = read_byte(uart)?;
+    }
+    Some(u32::from_le_bytes(bytes))
+}
+
+/// Receives `size` bytes to [`PROGRAM_ADDR`], returning their CRC-32.
+fn receive(uart: &mut MiniUart, size: usize) -> Option<u32> {
+    let mut crc = !0u32;
+    for i in 0..size {
+        let byte = read_byte(uart)?;
+        crc = crc32_update(crc, byte);
+        // SAFETY: PROGRAM_ADDR..PROGRAM_ADDR + MAX_SIZE is free RAM below
+        // this loader's image, and size <= MAX_SIZE.
+        unsafe { ((PROGRAM_ADDR + i) as *mut u8).write_volatile(byte) };
+    }
+    Some(!crc)
 }
 
 fn crc32_update(mut crc: u32, byte: u8) -> u32 {

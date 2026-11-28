@@ -54,9 +54,7 @@ impl MiniUart {
         mmio::write(MU_IIR, 0xC6); // clear both FIFOs
         let core_clock_hz =
             mailbox::measured_clock_rate(mailbox::Clock::Core).unwrap_or(FALLBACK_CORE_CLOCK_HZ);
-        // Divisor rounded to nearest: baud = core / (8 * (reg + 1)).
-        let reg = (core_clock_hz + 4 * baud) / (8 * baud) - 1;
-        mmio::write(MU_BAUD, reg);
+        mmio::write(MU_BAUD, baud_divisor(core_clock_hz, baud));
 
         for pin in [TX_PIN, RX_PIN] {
             gpio::set_pull(pin, gpio::Pull::None);
@@ -74,7 +72,8 @@ impl MiniUart {
     /// logging from code that cannot borrow the first one.
     pub fn steal() -> Self {
         Self {
-            core_clock_hz: 0,
+            core_clock_hz: mailbox::measured_clock_rate(mailbox::Clock::Core)
+                .unwrap_or(FALLBACK_CORE_CLOCK_HZ),
             reset_run: 0,
         }
     }
@@ -90,6 +89,12 @@ impl MiniUart {
             core::hint::spin_loop();
         }
         mmio::write(MU_IO, u32::from(byte));
+    }
+
+    /// Changes the baud rate. Call [`MiniUart::flush`] first, or bytes still
+    /// in the transmitter go out at the new rate.
+    pub fn set_baud(&mut self, baud: u32) {
+        mmio::write(MU_BAUD, baud_divisor(self.core_clock_hz, baud));
     }
 
     /// Waits until every byte written so far has left the transmitter.
@@ -132,4 +137,10 @@ impl fmt::Write for MiniUart {
         }
         Ok(())
     }
+}
+
+/// The `MU_BAUD` value for `baud`, rounded to the nearest rate:
+/// baud = core / (8 * (reg + 1)).
+fn baud_divisor(core_clock_hz: u32, baud: u32) -> u32 {
+    (core_clock_hz + 4 * baud) / (8 * baud) - 1
 }
