@@ -34,3 +34,14 @@ impl embedded_hal::delay::DelayNs for Delay {
         }
     }
 }
+
+impl embedded_hal_async::delay::DelayNs for Delay {
+    /// Busy-waits: nothing else runs on this core during the delay.
+    async fn delay_ns(&mut self, ns: u32) {
+        embedded_hal::delay::DelayNs::delay_ns(self, ns);
+    }
+
+    async fn delay_us(&mut self, us: u32) {
+        embedded_hal::delay::DelayNs::delay_us(self, us);
+    }
+}

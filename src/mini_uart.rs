@@ -59,6 +59,12 @@ impl MiniUart {
         Self { core_clock_hz }
     }
 
+    /// A second handle to a UART that [`MiniUart::new`] already started, for
+    /// logging from code that cannot borrow the first one.
+    pub fn steal() -> Self {
+        Self { core_clock_hz: 0 }
+    }
+
     /// The VPU core clock the baud rate was derived from, in Hz.
     pub fn core_clock_hz(&self) -> u32 {
         self.core_clock_hz
