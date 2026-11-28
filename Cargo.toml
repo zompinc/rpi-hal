@@ -7,6 +7,8 @@ license = "MIT"
 repository = "https://github.com/zompinc/rpi-hal"
 keywords = ["raspberry-pi", "bare-metal", "no-std", "embedded", "bcm2710"]
 categories = ["embedded", "no-std", "hardware-support"]
+# Not on crates.io until the API settles and embassy releases what it needs.
+publish = false
 
 [dependencies]
 aligned = "0.4.3"
