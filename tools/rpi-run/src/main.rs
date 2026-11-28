@@ -3,13 +3,14 @@
 //! console with timestamps.
 //!
 //! ```text
-//! rpi-run <elf> [--port PORT] [--until TEXT[|TEXT...]] [--timeout SECONDS]
+//! rpi-run <elf> [--port PORT] [--until TEXT[|TEXT...]] [--timeout SECONDS] [--baud RATE]
 //! ```
 //!
 //! The port comes from `--port`, else `RPI_PORT`, else the only USB serial
 //! port present. Without `--until` the console runs until Ctrl-C; with it,
 //! the runner exits 0 on the first line containing one of the texts and 1 if
-//! `--timeout` (default 30 s) passes first.
+//! `--timeout` (default 30 s) passes first. `--baud` sets the rate the
+//! program is sent at (default 921600; the console stays at 115200).
 //!
 //! The protocol is described in `examples/chainloader.rs`.
 
@@ -20,7 +21,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The console rate, which the chainloader also starts at.
 const BAUD: u32 = 115_200;
+/// The default rate for sending the program (`--baud`).
+const TRANSFER_BAUD: u32 = 921_600;
 const RESET_REQUEST: &[u8] = &[0x04; 3];
 const LOADER_HELLO: &[u8] = &[0x03; 3];
 const LOADER_WAIT: Duration = Duration::from_secs(10);
@@ -32,6 +36,7 @@ struct Args {
     port: Option<String>,
     until: Vec<String>,
     timeout: Duration,
+    baud: u32,
 }
 
 fn parse_args() -> Result<Args> {
@@ -40,6 +45,7 @@ fn parse_args() -> Result<Args> {
     let mut port = None;
     let mut until = Vec::new();
     let mut timeout = Duration::from_secs(30);
+    let mut baud = TRANSFER_BAUD;
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
         match arg.as_str() {
@@ -50,16 +56,22 @@ fn parse_args() -> Result<Args> {
                 let secs: f64 = s.parse().map_err(|_| format!("bad --timeout {s}"))?;
                 timeout = Duration::from_secs_f64(secs);
             }
+            "--baud" => {
+                let s = value("--baud")?;
+                baud = s.parse().map_err(|_| format!("bad --baud {s}"))?;
+            }
             _ if arg.starts_with("--") => return Err(format!("unknown option {arg}")),
             _ if elf.is_none() => elf = Some(arg),
             _ => return Err(format!("unexpected argument {arg}")),
         }
     }
     Ok(Args {
-        elf: elf.ok_or("usage: rpi-run <elf> [--port PORT] [--until TEXT] [--timeout S]")?,
+        elf: elf
+            .ok_or("usage: rpi-run <elf> [--port PORT] [--until TEXT] [--timeout S] [--baud B]")?,
         port,
         until,
         timeout,
+        baud,
     })
 }
 
@@ -167,8 +179,11 @@ fn read_reply(port: &mut dyn serialport::SerialPort, limit: Duration) -> Result<
     Ok([reply[0], reply[1]])
 }
 
-fn load(port: &mut dyn serialport::SerialPort, image: &[u8]) -> Result<()> {
+fn load(port: &mut dyn serialport::SerialPort, image: &[u8], rate: u32) -> Result<()> {
     let io = |e: io::Error| e.to_string();
+    let set_rate = |port: &mut dyn serialport::SerialPort, baud| {
+        port.set_baud_rate(baud).map_err(|e| e.to_string())
+    };
     port.write_all(RESET_REQUEST).map_err(io)?;
     eprintln!("rpi-run: waiting for the chainloader...");
     if !wait_for(port, LOADER_HELLO, LOADER_WAIT) {
@@ -179,23 +194,30 @@ fn load(port: &mut dyn serialport::SerialPort, image: &[u8]) -> Result<()> {
 
     let mut header = b"LOAD".to_vec();
     header.extend_from_slice(&(image.len() as u32).to_le_bytes());
+    header.extend_from_slice(&rate.to_le_bytes());
     port.write_all(&header).map_err(io)?;
     match &read_reply(port, Duration::from_secs(2))? {
         b"OK" => {}
-        other => return Err(format!("loader refused the size: {other:?}")),
+        other => return Err(format!("loader refused the size or rate: {other:?}")),
     }
 
+    // The loader switches right after its `OK` has left; give it a moment.
+    set_rate(port, rate)?;
+    std::thread::sleep(Duration::from_millis(20));
     let start = Instant::now();
     port.write_all(image).map_err(io)?;
     port.write_all(&crc32(image).to_le_bytes()).map_err(io)?;
     port.flush().map_err(io)?;
-    let send_time = Duration::from_secs_f64(image.len() as f64 * 10.0 / f64::from(BAUD));
-    match &read_reply(port, send_time + Duration::from_secs(2))? {
+    let send_time = Duration::from_secs_f64(image.len() as f64 * 10.0 / f64::from(rate));
+    let reply = read_reply(port, send_time + Duration::from_secs(2));
+    // Back to the console rate before the loader's hand-over pause ends.
+    set_rate(port, BAUD)?;
+    match &reply? {
         b"GO" => {}
         other => return Err(format!("load failed: {other:?}")),
     }
     eprintln!(
-        "rpi-run: loaded {} bytes in {:.2} s",
+        "rpi-run: loaded {} bytes at {rate} baud in {:.2} s",
         image.len(),
         start.elapsed().as_secs_f64()
     );
@@ -236,7 +258,7 @@ fn run() -> Result<bool> {
         .open()
         .map_err(|e| format!("{name}: {e}"))?;
     eprintln!("rpi-run: {} on {name}", args.elf);
-    load(&mut *port, &image)?;
+    load(&mut *port, &image, args.baud)?;
     Ok(console(&mut *port, &args.until, args.timeout))
 }
 
