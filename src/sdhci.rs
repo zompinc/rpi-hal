@@ -10,7 +10,11 @@
 
 use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio, timer};
 use aligned::{A4, Aligned};
-use core::{future::poll_fn, task::Poll};
+use core::{
+    future::poll_fn,
+    sync::atomic::{AtomicU32, Ordering},
+    task::Poll,
+};
 use sdio::{
     BlockReadCommand, BlockWriteCommand, BusWidth, ByteReadCommand, ByteWriteCommand,
     ControlCommand, MmcBus, MmcError, Response, ResponseLen,
@@ -85,9 +89,39 @@ const SDIO_CLK_PIN: u8 = 34;
 
 const CMD_TIMEOUT_US: u64 = 100_000;
 const DATA_TIMEOUT_US: u64 = 1_000_000;
+/// The longest `wait_for_event` waits for the card's interrupt before returning.
+const EVENT_POLL_US: u64 = 10_000;
 
 /// The highest SD clock this driver configures.
 pub const MAX_FREQUENCY: u32 = 50_000_000;
+
+/// Counters for diagnosing the bus while it runs (see [`STATS`]).
+#[derive(Debug)]
+pub struct Stats {
+    /// Commands issued.
+    pub commands: AtomicU32,
+    /// Commands or transfers that ended in an error the controller reported.
+    pub errors: AtomicU32,
+    /// Waits for the controller that ran out of time.
+    pub timeouts: AtomicU32,
+    /// The interrupt status of the most recent error.
+    pub last_error_irq: AtomicU32,
+}
+
+impl Stats {
+    fn record_error(&self, irq: u32) {
+        self.errors.fetch_add(1, Ordering::Relaxed);
+        self.last_error_irq.store(irq, Ordering::Relaxed);
+    }
+}
+
+/// The bus counters, shared by every [`Sdhci`].
+pub static STATS: Stats = Stats {
+    commands: AtomicU32::new(0),
+    errors: AtomicU32::new(0),
+    timeouts: AtomicU32::new(0),
+    last_error_irq: AtomicU32::new(0),
+};
 
 /// The SDHCI controller wired to the WiFi chip.
 #[derive(Debug)]
@@ -191,6 +225,7 @@ impl Sdhci {
     /// Issues a command and waits for its response. `data` adds the
     /// data-transfer flags of CMDTM; the data phase is the caller's.
     fn command<R: Response>(&mut self, index: u8, arg: u32, data: u32) -> Result<R, MmcError> {
+        STATS.commands.fetch_add(1, Ordering::Relaxed);
         let inhibit = if data != 0 || R::BUSY {
             STATUS_CMD_INHIBIT | STATUS_DAT_INHIBIT
         } else {
@@ -218,6 +253,7 @@ impl Sdhci {
 
         let irq = Self::wait_irq(INT_CMD_DONE, CMD_TIMEOUT_US)?;
         if irq & INT_ERROR_MASK != 0 {
+            STATS.record_error(irq);
             self.write(INTERRUPT, irq);
             self.reset(C1_SRST_CMD)?;
             return Err(if irq & INT_CTO_ERR != 0 {
@@ -264,6 +300,7 @@ impl Sdhci {
                 return Ok(irq);
             }
             if timer::now_us() - start > timeout_us {
+                STATS.timeouts.fetch_add(1, Ordering::Relaxed);
                 return Err(MmcError::Timeout);
             }
         }
@@ -286,6 +323,7 @@ impl Sdhci {
                 return Err(e);
             }
         };
+        STATS.record_error(irq);
         self.write(INTERRUPT, irq);
         self.reset(C1_SRST_CMD | C1_SRST_DATA)?;
         Err(if irq & INT_DTO_ERR != 0 {
@@ -443,8 +481,14 @@ impl MmcBus for Sdhci {
 
     async fn wait_for_event(&mut self) -> Result<(), MmcError> {
         // The card pulls DAT1 low to signal an interrupt while the bus idles.
+        // Return after `EVENT_POLL_US` regardless, so a missed interrupt costs
+        // the caller (cyw43's runner) a status check rather than a stall. The
+        // controller's card-interrupt status is no use here: it stays set
+        // until the card's source is cleared, so waiting on it never yields.
+        let start = timer::now_us();
         poll_fn(|cx| {
-            if mmio::read(STATUS) & STATUS_DAT1_LEVEL == 0 {
+            let dat1_low = mmio::read(STATUS) & STATUS_DAT1_LEVEL == 0;
+            if dat1_low || timer::now_us() - start > EVENT_POLL_US {
                 Poll::Ready(Ok(()))
             } else {
                 cx.waker().wake_by_ref();
