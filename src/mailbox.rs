@@ -18,6 +18,8 @@ const RESPONSE_OK: u32 = 0x8000_0000;
 const BUS_ALIAS: u32 = 0xC000_0000;
 
 const TAG_GET_CLOCK_RATE: u32 = 0x0003_0002;
+const TAG_GET_MAX_CLOCK_RATE: u32 = 0x0003_0004;
+const TAG_GET_CLOCK_RATE_MEASURED: u32 = 0x0003_0047;
 
 /// Clock IDs for [`clock_rate`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,12 +81,26 @@ fn barrier() {
     unsafe { core::arch::asm!("dsb sy", options(nostack, preserves_flags)) };
 }
 
-/// The current rate of `clock` in Hz.
+/// The rate the firmware has set `clock` to, in Hz.
 pub fn clock_rate(clock: Clock) -> Result<u32, Error> {
+    clock_query(TAG_GET_CLOCK_RATE, clock)
+}
+
+/// The rate of `clock` as the firmware measures it right now, in Hz.
+pub fn measured_clock_rate(clock: Clock) -> Result<u32, Error> {
+    clock_query(TAG_GET_CLOCK_RATE_MEASURED, clock)
+}
+
+/// The highest rate the firmware may set `clock` to, in Hz.
+pub fn max_clock_rate(clock: Clock) -> Result<u32, Error> {
+    clock_query(TAG_GET_MAX_CLOCK_RATE, clock)
+}
+
+fn clock_query(tag: u32, clock: Clock) -> Result<u32, Error> {
     let mut msg = Message([
         8 * 4, // buffer size in bytes
         REQUEST,
-        TAG_GET_CLOCK_RATE,
+        tag,
         8, // value buffer size
         0, // request
         clock as u32,

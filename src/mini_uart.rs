@@ -2,8 +2,9 @@
 //! console. The PL011 stays free for the Bluetooth HCI link.
 //!
 //! The mini UART's baud rate follows the VPU core clock. `config.txt` needs
-//! `enable_uart=1` so the firmware holds that clock steady; the divisor is
-//! computed from the rate the firmware reports.
+//! `enable_uart=1` so the firmware holds that clock steady. The divisor comes
+//! from the firmware's *measured* core clock: on a Zero 2 W the clock runs at
+//! 400 MHz while the plain get-rate call still reports 250 MHz.
 
 use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio};
 use core::fmt;
@@ -44,7 +45,7 @@ impl MiniUart {
         mmio::write(MU_MCR, 0);
         mmio::write(MU_IIR, 0xC6); // clear both FIFOs
         let core_clock_hz =
-            mailbox::clock_rate(mailbox::Clock::Core).unwrap_or(FALLBACK_CORE_CLOCK_HZ);
+            mailbox::measured_clock_rate(mailbox::Clock::Core).unwrap_or(FALLBACK_CORE_CLOCK_HZ);
         // Divisor rounded to nearest: baud = core / (8 * (reg + 1)).
         let reg = (core_clock_hz + 4 * baud) / (8 * baud) - 1;
         mmio::write(MU_BAUD, reg);
