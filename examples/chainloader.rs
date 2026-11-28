@@ -42,7 +42,7 @@ rpi_hal::entry!(main);
 #[allow(unsafe_code)]
 fn main() -> ! {
     let mut uart = MiniUart::new(BAUD);
-    writeln!(uart, "\nrpi-hal chainloader {}", env!("CARGO_PKG_VERSION")).ok();
+    writeln!(uart, "\nrpi-hal chainloader {}", rpi_hal::VERSION).ok();
 
     let mut delay = timer::Delay;
     loop {

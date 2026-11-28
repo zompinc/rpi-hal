@@ -82,7 +82,7 @@ async fn wifi_runner(runner: Runner) -> ! {
 /// Starts the console and sends `log` records (from `cyw43`) to it.
 pub fn init_console(name: &str) {
     let mut uart = MiniUart::new(115_200);
-    writeln!(uart, "\nrpi-hal {name}").ok();
+    writeln!(uart, "\nrpi-hal {} {name}", rpi_hal::VERSION).ok();
     log::set_logger(&LOGGER).ok();
     log::set_max_level(log::LevelFilter::Info);
 }
