@@ -51,3 +51,7 @@ opt-level = "s"
 [profile.dev]
 # Unoptimized code is large and slow enough to skew delays noticeably.
 opt-level = 1
+
+[[example]]
+name = "wifi_ap"
+required-features = ["embassy"]

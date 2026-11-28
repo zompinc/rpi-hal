@@ -73,7 +73,9 @@ cp .cargo/local-embassy.toml.example .cargo/local-embassy.toml    # then set the
 cargo --config .cargo/local-embassy.toml run --release --features embassy --example wifi_scan
 ```
 
-On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready to scan after about 1.1 s.
+On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready to scan after about 1.1 s. `wifi_ap` starts an access point 0.2-0.3 s later, which a laptop joins at 72 Mbps when it is open.
+
+WPA2 does not work yet: Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator or supplicant (the Pico W's CYW43439 firmware is built with `idauth` and `idsup`). A client associates, then times out in the key exchange. The handshake has to run on the Pi.
 
 ## Boot from the SD card
 
