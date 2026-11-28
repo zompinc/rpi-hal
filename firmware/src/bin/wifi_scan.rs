@@ -1,11 +1,10 @@
 //! Brings up the WiFi chip with embassy's `cyw43` and lists the access
 //! points it can see.
 //!
-//! Needs the chip's firmware (`scripts/fetch-wifi-firmware.sh`) and a `cyw43`
-//! with BCM43430 support (see `.cargo/local-embassy.toml.example`):
+//! Needs the chip's firmware (`scripts/fetch-wifi-firmware.sh`):
 //!
 //! ```text
-//! cargo --config .cargo/local-embassy.toml run --release --features rpi-hal-firmware/wifi --bin wifi_scan
+//! cargo run --release --features rpi-hal-firmware/wifi --bin wifi_scan
 //! ```
 
 #![no_std]
@@ -23,7 +22,10 @@ rpi_hal::entry!(main);
 
 fn main() -> ! {
     wifi::init_console("wifi_scan");
-    rpi_hal::embassy::run(|spawner| spawner.spawn(app(spawner).unwrap()));
+    rpi_hal::embassy::run(|spawner| {
+        spawner.spawn(wifi::reset_watch().unwrap());
+        spawner.spawn(app(spawner).unwrap());
+    });
 }
 
 #[embassy_executor::task]
