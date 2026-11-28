@@ -18,7 +18,12 @@
 //! ready tasks, then wakes the timers that have expired, forever.
 
 use crate::timer;
-use core::{arch::asm, cell::RefCell, task::Waker};
+use core::{
+    arch::asm,
+    cell::RefCell,
+    sync::atomic::{AtomicU32, AtomicU64, Ordering},
+    task::Waker,
+};
 use critical_section::Mutex;
 use embassy_executor::{Spawner, raw};
 use embassy_time_queue_utils::Queue;
@@ -54,12 +59,29 @@ struct TimeDriver {
     queue: Mutex<RefCell<Queue>>,
 }
 
+/// Wakes scheduled through the time driver, for diagnostics.
+static SCHEDULED: AtomicU32 = AtomicU32::new(0);
+/// When the next timer is due, in microseconds since boot (`u64::MAX`: none).
+static NEXT_DUE: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// How many timer wakes have been scheduled, and when the next one is due
+/// (microseconds since boot, `u64::MAX` for none), for diagnosing stalls.
+#[must_use]
+pub fn timer_stats() -> (u32, u64) {
+    (
+        SCHEDULED.load(Ordering::Relaxed),
+        NEXT_DUE.load(Ordering::Relaxed),
+    )
+}
+
 impl TimeDriver {
     fn wake_expired(&self) {
         critical_section::with(|cs| {
-            self.queue
+            let next = self
+                .queue
                 .borrow_ref_mut(cs)
                 .next_expiration(timer::now_us());
+            NEXT_DUE.store(next, Ordering::Relaxed);
         });
     }
 }
@@ -70,6 +92,7 @@ impl embassy_time_driver::Driver for TimeDriver {
     }
 
     fn schedule_wake(&self, at: u64, waker: &Waker) {
+        SCHEDULED.fetch_add(1, Ordering::Relaxed);
         critical_section::with(|cs| {
             self.queue.borrow_ref_mut(cs).schedule_wake(at, waker);
         });
