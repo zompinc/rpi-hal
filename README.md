@@ -4,14 +4,16 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 
 ## Status
 
-| Piece                                    | State                                                            |
-| ---------------------------------------- | ---------------------------------------------------------------- |
-| Boot (`_start`, linker script, `entry!`) | Done, not yet run on hardware                                    |
-| GPIO, system timer, mini UART console    | Done, not yet run on hardware                                    |
-| SDHCI `MmcBus` for embassy's `cyw43`     | Next                                                             |
-| WiFi chip support in `cyw43`             | Upstream in [embassy](https://github.com/embassy-rs/embassy)     |
-| PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic) |
-| DWC2 USB device                          | Planned                                                          |
+| Piece                                    | State                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| Boot (`_start`, linker script, `entry!`) | Works on hardware                                                                      |
+| GPIO, system timer, mini UART console    | Works on hardware                                                                      |
+| Mailbox (firmware clock queries)         | Works on hardware                                                                      |
+| SDHCI `MmcBus` for embassy's `cyw43`     | Brings up the WiFi chip over 4-bit SDIO at 25 MHz and reads its chip ID (`sdio_probe`) |
+| Serial chainloader and `cargo run`       | Works on hardware                                                                      |
+| WiFi chip support in `cyw43`             | Next, upstream in [embassy](https://github.com/embassy-rs/embassy)                     |
+| PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic)                       |
+| DWC2 USB device                          | Planned                                                                                |
 
 Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches off.
 
@@ -24,30 +26,48 @@ Read from a Zero 2 W (board revision `902120`) running Linux:
 - Bluetooth HCI runs over the PL011 (`0x3F201000`). The debug console therefore uses the mini UART on GPIO 14 (TX) and 15 (RX).
 - ACT LED: GPIO 29, active-low.
 
-## Build
+## Setup
 
-Needs Rust with the bare-metal target and `cargo-binutils`:
+Needs Rust with the bare-metal target and `cargo-binutils`, plus the `rpi-run` host tool:
 
 ```sh
 rustup target add aarch64-unknown-none-softfloat
 rustup component add llvm-tools
 cargo install cargo-binutils
+(cd tools/rpi-run && cargo install --path .)
 pnpm install   # pre-commit hook
 ```
 
-Then:
+Wire a 3.3 V USB-UART adapter to the Pi: its RX to GPIO 14 (pin 8), TX to GPIO 15 (pin 10), GND to pin 6. Leave its power wire unconnected and power the Pi from its own PWR IN port.
+
+## Run programs over serial
+
+Make an SD card with the chainloader once:
 
 ```sh
-scripts/build-image.sh          # or: scripts/build-image.sh <example>
+scripts/build-image.sh chainloader
 ```
 
-This builds the example, turns it into `kernel8.img` and puts it in `artifacts/sd/`, with `boot/config.txt` and the GPU firmware (`bootcode.bin`, `start.elf`, `fixup.dat`) from a pinned [raspberrypi/firmware](https://github.com/raspberrypi/firmware) release, checked against `boot/firmware.sha256`. In VS Code, the default build task does the same.
+Format an SD card as FAT32, copy the contents of `artifacts/sd/` to its root and boot the Pi from it. The loader waits on the serial port, at 115200 baud like the console.
 
-## Run
+Then `cargo run` builds an example and runs it on the Pi:
 
-1. Format an SD card as FAT32 and copy the contents of `artifacts/sd/` to its root.
-1. Connect a 3.3 V USB-UART adapter: its RX to GPIO 14 (pin 8), TX to GPIO 15 (pin 10), GND to pin 6. Open it at 115200 8N1.
-1. Power the Pi. The `blink` example prints how many milliseconds after power-on it reached Rust, blinks the ACT LED at 2 Hz and prints a tick per blink. A fast flicker means it panicked.
+```sh
+cargo run --release --example blink
+cargo run --release --example sdio_probe -- --until "PASS|FAIL"
+```
+
+`rpi-run` (cargo's runner for the Pi target) resets the running program back into the loader, sends the new one and prints the console with timestamps. It uses the only USB serial port present, or the one in `RPI_PORT` or `--port`. With `--until`, it exits 0 on the first line containing one of the `|`-separated texts and 1 after `--timeout` seconds (default 30).
+
+A program can only be reset from the host if its main loop calls `MiniUart::poll_reset_request()`; otherwise power-cycle the Pi.
+
+## Boot from the SD card
+
+```sh
+scripts/build-image.sh blink    # or another example
+```
+
+This builds the example as `kernel8.img` and puts it in `artifacts/sd/`, with `boot/config.txt` and the GPU firmware (`bootcode.bin`, `start.elf`, `fixup.dat`) from a pinned [raspberrypi/firmware](https://github.com/raspberrypi/firmware) release, checked against `boot/firmware.sha256`. In VS Code, the default build task does the same. Booting `blink` this way prints how many milliseconds after power-on it reached Rust (about 1.5 s with the stock firmware).
 
 ## License
 

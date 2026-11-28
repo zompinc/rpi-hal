@@ -78,6 +78,7 @@ fn main() -> ! {
         delay.delay_ms(period);
         led.set_high().ok();
         delay.delay_ms(period);
+        uart.poll_reset_request();
     }
 }
 
@@ -155,11 +156,130 @@ async fn probe(uart: &mut MiniUart) -> Result<(), MmcError> {
         id >> 16 & 0xF
     )
     .ok();
-    if id & 0xFFFF == 0xA9A6 {
-        Ok(())
-    } else {
-        Err(MmcError::Other)
+    if id & 0xFFFF != 0xA9A6 {
+        return Err(MmcError::Other);
     }
+
+    dump_erom(&mut card, uart).await?;
+    socram_size(&mut card, uart).await?;
+    Ok(())
+}
+
+type Card = SdioCard<Trace<Sdhci>, timer::Delay>;
+
+/// Reads a backplane word, moving the 32 KiB window when needed.
+async fn bp_read32(card: &mut Card, addr: u32) -> Result<u32, MmcError> {
+    set_window(card, addr).await?;
+    let mut buf: Aligned<A4, [u8; 4]> = Aligned([0; 4]);
+    card.cmd53_read_bytes(
+        FUNC_BACKPLANE,
+        true,
+        (addr & 0x7FFF) | SB_ACCESS_32,
+        &mut buf,
+    )
+    .await?;
+    Ok(u32::from_le_bytes(*buf))
+}
+
+async fn bp_write32(card: &mut Card, addr: u32, value: u32) -> Result<(), MmcError> {
+    set_window(card, addr).await?;
+    let buf: Aligned<A4, [u8; 4]> = Aligned(value.to_le_bytes());
+    card.cmd53_write_bytes(FUNC_BACKPLANE, true, (addr & 0x7FFF) | SB_ACCESS_32, &buf)
+        .await
+}
+
+async fn set_window(card: &mut Card, addr: u32) -> Result<(), MmcError> {
+    card.cmd52_write(FUNC_BACKPLANE, SBADDR_LOW, (addr >> 8) as u8 & 0x80)
+        .await?;
+    card.cmd52_write(FUNC_BACKPLANE, SBADDR_MID, (addr >> 16) as u8)
+        .await?;
+    card.cmd52_write(FUNC_BACKPLANE, SBADDR_HIGH, (addr >> 24) as u8)
+        .await
+}
+
+/// Prints the AI enumeration ROM: component (CI) and address (ADDR) entries.
+async fn dump_erom(card: &mut Card, uart: &mut MiniUart) -> Result<(), MmcError> {
+    let erom = bp_read32(card, CHIPCOMMON_BASE + 0xFC).await?;
+    writeln!(uart, "EROM at {erom:#010x}").ok();
+    let mut addr = erom;
+    for _ in 0..256 {
+        let w = bp_read32(card, addr).await?;
+        addr += 4;
+        if w == 0x0000_000F {
+            writeln!(uart, "EROM end").ok();
+            break;
+        }
+        if w & 1 == 0 {
+            continue;
+        }
+        match w >> 1 & 3 {
+            0 => {
+                let b = bp_read32(card, addr).await?;
+                addr += 4;
+                writeln!(
+                    uart,
+                    "core id={:#05x} mfg={:#05x} rev={} ({w:#010x} {b:#010x})",
+                    w >> 8 & 0xFFF,
+                    w >> 20 & 0xFFF,
+                    b >> 24
+                )
+                .ok();
+            }
+            2 => {
+                // ADDR entry: type bits 5:4 (0 slave, 1 bridge, 2 swrap,
+                // 3 mwrap), port bits 11:8, size type bits 7:6.
+                let base = w & 0xFFFF_F000;
+                let (kind, port, sz) = (w >> 4 & 3, w >> 8 & 0xF, w >> 6 & 3);
+                if w & 0x8 != 0 {
+                    addr += 4; // 64-bit address: skip the high word
+                }
+                if sz == 3 {
+                    addr += 4; // explicit size word follows
+                }
+                writeln!(uart, "  addr {base:#010x} type={kind} port={port}").ok();
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Brings the SOCSRAM core out of reset and sums its RAM banks, as Linux's
+/// `brcmf_chip_socram_ramsize` does.
+async fn socram_size(card: &mut Card, uart: &mut MiniUart) -> Result<(), MmcError> {
+    const SOCSRAM: u32 = 0x1800_4000;
+    const WRAP: u32 = SOCSRAM + 0x10_0000;
+    const IOCTRL: u32 = 0x408;
+    const RESETCTRL: u32 = 0x800;
+    let mut delay = timer::Delay;
+
+    let io = bp_read32(card, WRAP + IOCTRL).await?;
+    let rst = bp_read32(card, WRAP + RESETCTRL).await?;
+    writeln!(uart, "SOCSRAM ioctrl={io:#x} resetctrl={rst:#x}").ok();
+    if io & 0b11 != 0b01 || rst & 1 != 0 {
+        bp_write32(card, WRAP + IOCTRL, 0b11).await?; // clock + force gated clock
+        bp_write32(card, WRAP + RESETCTRL, 0).await?;
+        delay.delay_ms(1);
+        bp_write32(card, WRAP + IOCTRL, 0b01).await?;
+        delay.delay_ms(1);
+    }
+
+    let coreinfo = bp_read32(card, SOCSRAM).await?;
+    let banks = coreinfo >> 4 & 0xF;
+    let mut total = 0;
+    for bank in 0..banks {
+        bp_write32(card, SOCSRAM + 0x10, bank).await?; // bankidx, memtype RAM
+        let info = bp_read32(card, SOCSRAM + 0x40).await?;
+        total += ((info & 0x7F) + 1) * 8 * 1024;
+        writeln!(uart, "  bank {bank}: info={info:#010x}").ok();
+    }
+    writeln!(
+        uart,
+        "SOCSRAM coreinfo={coreinfo:#010x} banks={banks} ram={} KiB",
+        total / 1024
+    )
+    .ok();
+    Ok(())
 }
 
 /// Logs every bus operation and its outcome on the console.
@@ -271,10 +391,12 @@ fn block_on<F: Future>(fut: F) -> F::Output {
 fn panic(_: &core::panic::PanicInfo) -> ! {
     let mut led = gpio::Output::new(ACT_LED);
     let mut delay = timer::Delay;
+    let mut uart = MiniUart::steal();
     loop {
         led.set_low().ok();
         delay.delay_ms(50);
         led.set_high().ok();
         delay.delay_ms(50);
+        uart.poll_reset_request();
     }
 }

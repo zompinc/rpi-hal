@@ -1,0 +1,15 @@
+[package]
+name = "rpi-run"
+version = "0.1.0"
+edition = "2024"
+description = "Cargo runner: sends a program to the rpi-hal chainloader over serial and shows its console"
+license = "MIT"
+repository = "https://github.com/zompinc/rpi-hal"
+publish = false
+
+[dependencies]
+object = { version = "0.41.0", default-features = false, features = ["read_core", "elf", "std"] }
+serialport = { version = "4.10.1", default-features = false }
+
+# A host tool, kept out of the bare-metal crate's build.
+[workspace]

@@ -24,3 +24,4 @@ echo "$staged" |
 
 # Rust formatting.
 cargo fmt --check
+(cd tools/rpi-run && cargo fmt --check)

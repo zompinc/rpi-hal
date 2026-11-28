@@ -11,6 +11,14 @@
       "problemMatcher": ["$rustc"]
     },
     {
+      "label": "Pi: run example",
+      "detail": "Sends an example to a Pi running the chainloader and shows its console",
+      "type": "process",
+      "command": "cargo",
+      "args": ["run", "--release", "--example", "${input:example}"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
       "label": "lint: clippy",
       "type": "process",
       "command": "cargo",
@@ -23,7 +31,7 @@
       "id": "example",
       "type": "pickString",
       "description": "Example to build",
-      "options": ["blink"],
+      "options": ["blink", "sdio_probe", "chainloader"],
       "default": "blink"
     }
   ]

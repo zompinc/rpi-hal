@@ -4,9 +4,14 @@
 arm_64bit=1
 kernel=kernel8.img
 
-# Holds the VPU core clock steady (400 MHz on the Zero 2 W), which the mini
-# UART's baud rate depends on, and routes the mini UART to GPIO 14/15.
+# Routes the mini UART to GPIO 14/15.
 enable_uart=1
+
+# The mini UART's baud rate follows the VPU core clock. The firmware runs the
+# core at 400 MHz for the first minute after boot, then drops it to
+# core_freq_min (250 MHz by default), which garbles the console. Keep it at
+# 400 MHz throughout.
+core_freq_min=400
 
 # Shave boot time.
 boot_delay=0
