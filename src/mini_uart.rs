@@ -1,10 +1,12 @@
 //! The auxiliary mini UART on GPIO 14 (TX) and 15 (RX), used as the debug
 //! console. The PL011 stays free for the Bluetooth HCI link.
 //!
-//! The mini UART's baud rate follows the VPU core clock. `config.txt` needs
-//! `enable_uart=1` so the firmware holds that clock steady. The divisor comes
-//! from the firmware's *measured* core clock: on a Zero 2 W the clock runs at
-//! 400 MHz while the plain get-rate call still reports 250 MHz.
+//! The mini UART's baud rate follows the VPU core clock, which the firmware
+//! may change: on a Zero 2 W it runs at 400 MHz for the first minute after
+//! boot, then drops to `core_freq_min`. `boot/config.txt` pins
+//! `core_freq_min=400` so the rate holds. The divisor comes from the
+//! firmware's *measured* core clock, since the plain get-rate call reports
+//! the configured minimum, not the current rate.
 
 use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio, watchdog};
 use core::fmt;
