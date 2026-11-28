@@ -1,13 +1,14 @@
 #!/bin/sh
-# Builds an example as kernel8.img and assembles a bootable SD card folder in
-# artifacts/sd/: the Pi's GPU firmware, boot/config.txt and the image. Copy
-# the folder's contents to the root of a FAT32-formatted SD card.
+# Builds one of the programs in firmware/ as kernel8.img and assembles a
+# bootable SD card folder in artifacts/sd/: the Pi's GPU firmware,
+# boot/config.txt and the image. Copy the folder's contents to the root of a
+# FAT32-formatted SD card.
 #
-# Usage: scripts/build-image.sh [example]   (default: blink)
+# Usage: scripts/build-image.sh [program]   (default: blink)
 
 set -eu
 
-example=${1:-blink}
+program=${1:-blink}
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
@@ -27,14 +28,15 @@ for f in $fw_files; do
 done
 (cd "$fw_dir" && sha256sum -c --quiet "$root/boot/firmware.sha256")
 
-if [ "$example" = chainloader ]; then
+if [ "$program" = chainloader ]; then
   # The loader runs high in RAM so the program it loads can take 0x80000.
   loader_addr=0x2000000
-  cargo rustc --release --example chainloader --     -C link-arg=--defsym=__load_address=$loader_addr
+  cargo rustc --release -p rpi-hal-firmware --bin chainloader -- \
+    -C link-arg=--defsym=__load_address=$loader_addr
 else
-  cargo build --release --example "$example"
+  cargo build --release -p rpi-hal-firmware --bin "$program"
 fi
-elf=target/aarch64-unknown-none-softfloat/release/examples/$example
+elf=target/aarch64-unknown-none-softfloat/release/$program
 
 sd=artifacts/sd
 rm -rf "$sd"
@@ -43,11 +45,9 @@ for f in $fw_files; do
   cp "$fw_dir/$f" "$sd/"
 done
 cp boot/config.txt "$sd/"
-if [ "$example" = chainloader ]; then
-  printf '
-# Load the chainloader where it expects to run.
-kernel_address=%s
-'     "$loader_addr" >> "$sd/config.txt"
+if [ "$program" = chainloader ]; then
+  printf '\n# Load the chainloader where it expects to run.\nkernel_address=%s\n' \
+    "$loader_addr" >> "$sd/config.txt"
 fi
 rust-objcopy -O binary "$elf" "$sd/kernel8.img"
 

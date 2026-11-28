@@ -52,12 +52,14 @@ scripts/build-image.sh chainloader
 
 Format an SD card as FAT32, copy the contents of `artifacts/sd/` to its root and boot the Pi from it. The loader waits on the serial port, at 115200 baud like the console.
 
-Then `cargo run` builds an example and runs it on the Pi:
+Then `cargo run` builds one of the programs in `firmware/` and runs it on the Pi:
 
 ```sh
-cargo run --release --example blink
-cargo run --release --example sdio_probe -- --until "PASS|FAIL"
+cargo run --release --bin blink
+cargo run --release --bin sdio_probe -- --until "PASS|FAIL"
 ```
+
+The library is the crate at the root; the programs that boot on the Pi are the `rpi-hal-firmware` package in `firmware/`, which stamps their version from git (`version.json`) and prints it at boot.
 
 `rpi-run` (cargo's runner for the Pi target) resets the running program back into the loader, sends the new one and prints the console with timestamps. It uses the only USB serial port present, or the one in `RPI_PORT` or `--port`. With `--until`, it exits 0 on the first line containing one of the `|`-separated texts and 1 after `--timeout` seconds (default 30).
 
@@ -65,12 +67,12 @@ A program can only be reset from the host if its main loop calls `MiniUart::poll
 
 ## WiFi
 
-The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the `wifi_scan` example needs BCM43430 support in `cyw43`, which is not released yet. Until both are, build against a local embassy checkout:
+The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the WiFi programs (the firmware's `wifi` feature) need BCM43430 support in `cyw43`, which is not released yet. Until both are, build against a local embassy checkout:
 
 ```sh
 scripts/fetch-wifi-firmware.sh    # firmware, CLM and NVRAM into artifacts/wifi/
 cp .cargo/local-embassy.toml.example .cargo/local-embassy.toml    # then set the path
-cargo --config .cargo/local-embassy.toml run --release --features embassy --example wifi_scan
+cargo --config .cargo/local-embassy.toml run --release --features rpi-hal-firmware/wifi --bin wifi_scan
 ```
 
 On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready to scan after about 1.1 s. `wifi_ap` starts an access point 0.2-0.3 s later, which a laptop joins at 72 Mbps when it is open.
@@ -80,10 +82,10 @@ WPA2 does not work yet: Raspberry Pi's firmware for this chip is built for Linux
 ## Boot from the SD card
 
 ```sh
-scripts/build-image.sh blink    # or another example
+scripts/build-image.sh blink    # or another program in firmware/
 ```
 
-This builds the example as `kernel8.img` and puts it in `artifacts/sd/`, with `boot/config.txt` and the GPU firmware (`bootcode.bin`, `start.elf`, `fixup.dat`) from a pinned [raspberrypi/firmware](https://github.com/raspberrypi/firmware) release, checked against `boot/firmware.sha256`. In VS Code, the default build task does the same. Booting `blink` this way prints how many milliseconds after power-on it reached Rust (about 1.5 s with the stock firmware).
+This builds the program as `kernel8.img` and puts it in `artifacts/sd/`, with `boot/config.txt` and the GPU firmware (`bootcode.bin`, `start.elf`, `fixup.dat`) from a pinned [raspberrypi/firmware](https://github.com/raspberrypi/firmware) release, checked against `boot/firmware.sha256`. In VS Code, the default build task does the same. Booting `blink` this way prints how many milliseconds after power-on it reached Rust (about 1.5 s with the stock firmware).
 
 ## License
 

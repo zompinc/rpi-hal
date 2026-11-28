@@ -42,7 +42,7 @@ rpi_hal::entry!(main);
 fn main() -> ! {
     let mut uart = MiniUart::new(115_200);
     let mut delay = timer::Delay;
-    writeln!(uart, "\nrpi-hal {} sdio_probe", rpi_hal::VERSION).ok();
+    writeln!(uart, "\nrpi-hal {} sdio_probe", env!("FIRMWARE_VERSION")).ok();
 
     let result = block_on(probe(&mut uart));
     if result.is_err() {

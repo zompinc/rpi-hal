@@ -22,7 +22,7 @@ fn main() -> ! {
     writeln!(
         uart,
         "\nrpi-hal {} blink: reached Rust {}.{:03} ms after power-on, core clock {} MHz",
-        rpi_hal::VERSION,
+        env!("FIRMWARE_VERSION"),
         boot_us / 1000,
         boot_us % 1000,
         uart.core_clock_hz() / 1_000_000

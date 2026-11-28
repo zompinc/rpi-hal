@@ -18,9 +18,5 @@ pub mod sdhci;
 pub mod timer;
 pub mod watchdog;
 
-/// The version of this build, from git (`version.json` and the commit
-/// height), for programs to print at boot.
-pub const VERSION: &str = env!("RPI_HAL_VERSION");
-
 /// ARM physical address of the peripheral window (bus address `0x7E00_0000`).
 pub const PERIPHERAL_BASE: usize = 0x3F00_0000;

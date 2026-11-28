@@ -1,4 +1,4 @@
-//! WiFi bring-up shared by the WiFi examples: powers the chip, starts
+//! WiFi bring-up shared by the WiFi programs: powers the chip, starts
 //! `cyw43` over [`Sdhci`] with the CYW43436 firmware, spawns its runner and
 //! loads the CLM. Also a `log` backend on the console and a panic handler.
 
@@ -14,11 +14,19 @@ const WL_ON: u8 = 41;
 const WIFI_LPO_CLK: u8 = 43;
 const SDIO_HZ: u32 = 25_000_000;
 
-static FIRMWARE: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(
-    "../../artifacts/wifi/brcmfmac43436-sdio.bin"
+// From scripts/fetch-wifi-firmware.sh, in the repository's artifacts/.
+static FIRMWARE: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../artifacts/wifi/brcmfmac43436-sdio.bin"
+)));
+static CLM: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../artifacts/wifi/brcmfmac43436-sdio.clm_blob"
 ));
-static CLM: &[u8] = include_bytes!("../../artifacts/wifi/brcmfmac43436-sdio.clm_blob");
-static NVRAM: &Aligned<A4, [u8]> = &Aligned(*include_bytes!("../../artifacts/wifi/nvram.bin"));
+static NVRAM: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../artifacts/wifi/nvram.bin"
+)));
 
 type Runner = cyw43::Runner<'static, cyw43::SdioBus<Sdhci>, cyw43::Cyw43430>;
 
@@ -82,7 +90,7 @@ async fn wifi_runner(runner: Runner) -> ! {
 /// Starts the console and sends `log` records (from `cyw43`) to it.
 pub fn init_console(name: &str) {
     let mut uart = MiniUart::new(115_200);
-    writeln!(uart, "\nrpi-hal {} {name}", rpi_hal::VERSION).ok();
+    writeln!(uart, "\nrpi-hal {} {name}", env!("FIRMWARE_VERSION")).ok();
     log::set_logger(&LOGGER).ok();
     log::set_max_level(log::LevelFilter::Info);
 }

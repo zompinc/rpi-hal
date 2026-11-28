@@ -7,6 +7,6 @@ target = "aarch64-unknown-none-softfloat"
 # With the MMU off all memory is Device memory, where unaligned accesses
 # fault; this target already builds with +strict-align, so none are emitted.
 rustflags = ["-C", "link-arg=-Tlink.x"]
-# `cargo run --example <name>` sends the program to a Pi running the
+# `cargo run --bin <name>` sends the program to a Pi running the
 # chainloader (tools/rpi-run; install with `cargo install --path .` there).
 runner = "rpi-run"

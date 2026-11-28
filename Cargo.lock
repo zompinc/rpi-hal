@@ -868,15 +868,26 @@ version = "0.1.0"
 dependencies = [
  "aligned",
  "critical-section",
- "cyw43",
  "embassy-executor",
- "embassy-time",
  "embassy-time-driver",
  "embassy-time-queue-utils",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "sdio",
+]
+
+[[package]]
+name = "rpi-hal-firmware"
+version = "0.0.0"
+dependencies = [
+ "aligned",
+ "cyw43",
+ "embassy-executor",
+ "embassy-time",
+ "embedded-hal 1.0.0",
  "log",
  "nerdbank-gitversioning",
+ "rpi-hal",
  "sdio",
  "static_cell",
 ]

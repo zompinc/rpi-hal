@@ -55,25 +55,26 @@ jobs:
           (cd tools/rpi-run && cargo fmt --check)
 
       # Each feature set, on the Pi's target (the default in .cargo/config.toml).
-      # The WiFi examples need BCM43430 support in cyw43 that is not upstream
-      # yet, so they are left out (they need the `embassy` feature, which the
-      # examples line does not enable).
+      # Only the library and the programs: nothing here runs on the host, and
+      # the bare-metal target has no test harness. The WiFi programs (the
+      # firmware's `wifi` feature) need BCM43430 support in cyw43 that is not
+      # upstream yet, so they are left out.
       - name: Clippy
         run: |
-          cargo clippy --release --lib -- -D warnings
-          cargo clippy --release --lib --no-default-features -- -D warnings
-          cargo clippy --release --examples -- -D warnings
-          cargo clippy --config "$RUNNER_TEMP/local-embassy.toml" --release --lib --features embassy -- -D warnings
+          cargo clippy --release -p rpi-hal --lib -- -D warnings
+          cargo clippy --release -p rpi-hal --lib --no-default-features -- -D warnings
+          cargo clippy --release -p rpi-hal-firmware --bins -- -D warnings
+          cargo clippy --config "$RUNNER_TEMP/local-embassy.toml" --release -p rpi-hal --lib --features embassy -- -D warnings
           (cd tools/rpi-run && cargo clippy --all-targets -- -D warnings)
 
       - name: Docs
         env:
           RUSTDOCFLAGS: -D warnings
         run: |
-          cargo doc --no-deps
-          cargo doc --config "$RUNNER_TEMP/local-embassy.toml" --no-deps --features embassy
+          cargo doc --no-deps -p rpi-hal
+          cargo doc --config "$RUNNER_TEMP/local-embassy.toml" --no-deps -p rpi-hal --features embassy
           (cd tools/rpi-run && cargo doc --no-deps)
 
       # The boot images: what scripts/build-image.sh turns into kernel8.img.
-      - name: Build examples
-        run: cargo build --release --examples
+      - name: Build boot images
+        run: cargo build --release -p rpi-hal-firmware --bins

@@ -2,10 +2,9 @@
 name = "rpi-hal"
 version = "0.1.0"
 edition = "2024"
-# The oldest Rust that builds it: nerdbank-gitversioning, in build.rs, needs
-# 1.95. The `embassy` feature needs 1.100, which embassy's main branch
-# requires.
-rust-version = "1.95"
+# The oldest Rust that builds it (the `sdio` dependency uses let chains). The
+# `embassy` feature needs 1.100, which embassy's main branch requires.
+rust-version = "1.88"
 description = "Bare-metal drivers for the Raspberry Pi Zero 2 W (BCM2710)"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/zompinc/rpi-hal"
@@ -25,17 +24,6 @@ embassy-executor = { version = "0.10.0", optional = true }
 embassy-time-driver = { version = "0.2.2", optional = true, features = ["tick-hz-1_000_000"] }
 embassy-time-queue-utils = { version = "0.3.2", optional = true }
 
-[build-dependencies]
-# Version from git for the boot images, as Nerdbank.GitVersioning does for
-# .NET. In beta, so pinned exactly.
-nerdbank-gitversioning = "=3.11.206-beta.g71caefc180"
-
-[dev-dependencies]
-cyw43 = { version = "0.7.0", features = ["log"] }
-embassy-time = "0.5.1"
-log = "0.4"
-static_cell = "2.1.1"
-
 [features]
 default = ["rt"]
 # Boot code (`_start`), the linker script and the `entry!` macro.
@@ -49,20 +37,23 @@ embassy = [
   "dep:embassy-time-queue-utils",
 ]
 
-[[example]]
-name = "wifi_scan"
-required-features = ["embassy"]
+[lints]
+workspace = true
 
-[[example]]
-name = "wifi_ap"
-required-features = ["embassy"]
+# The library at the root, and the programs that boot on the Pi in
+# firmware/. The host tool in tools/rpi-run builds for the PC, so it is a
+# workspace of its own.
+[workspace]
+members = ["firmware"]
+# So `cargo run --bin blink` and plain `cargo build` cover both packages.
+default-members = [".", "firmware"]
 
-[lints.rust]
+[workspace.lints.rust]
 # A driver crate: each unsafe block opts in locally with its SAFETY comment.
 unsafe_code = "deny"
 missing_docs = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 # Drivers implement async traits (sdio's MmcBus, embedded-hal-async) by
