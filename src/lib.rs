@@ -1,7 +1,7 @@
 //! Bare-metal drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53).
 //!
 //! Code runs at the exception level the firmware hands over (EL2), with the
-//! MMU and caches off.
+//! MMU and caches on (see [`mmu`]).
 
 #![no_std]
 
@@ -9,6 +9,7 @@ pub mod gpio;
 pub mod mailbox;
 pub mod mini_uart;
 mod mmio;
+pub mod mmu;
 #[cfg(feature = "rt")]
 pub mod rt;
 pub mod sdhci;

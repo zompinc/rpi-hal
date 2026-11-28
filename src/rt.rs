@@ -1,7 +1,7 @@
 //! Boot code: the image's entry point and the `entry!` macro.
 //!
-//! `_start` keeps core 0, sets the stack, zeroes `.bss` and calls the
-//! function named in `entry!`. Any other core that arrives here waits
+//! `_start` keeps core 0, sets the stack, zeroes `.bss`, turns on the MMU
+//! and caches ([`crate::mmu`]) and calls the function named in `entry!`. Any other core that arrives here waits
 //! forever; the stock armstub normally keeps them in its spin table.
 
 core::arch::global_asm!(
@@ -26,7 +26,8 @@ _start:
     stp     xzr, xzr, [x0], #16
     b       1b
 
-2:  bl      __rpi_hal_main
+2:  bl      __rpi_hal_mmu_init
+    bl      __rpi_hal_main
 
 3:  wfe
     b       3b

@@ -46,10 +46,11 @@ fn call<const N: usize>(msg: &mut Message<N>) -> Result<(), Error> {
     let ptr = msg.0.as_mut_ptr();
     let addr = u32::try_from(ptr as usize).map_err(|_| Error)?;
 
-    // The buffer must be in memory before the firmware reads it. With the
-    // MMU and caches off a DSB is enough; the asm block is also a compiler
-    // barrier, so the writes above are not reordered past it.
-    barrier();
+    // The GPU reads and writes the buffer in RAM, past the ARM's caches:
+    // clean it out before, and invalidate it after. The asm blocks are also
+    // compiler barriers, so the writes above are not reordered past them.
+    let len = N * 4;
+    crate::mmu::clean_invalidate(ptr as usize, len);
     while mmio::read(STATUS) & FULL != 0 {
         core::hint::spin_loop();
     }
@@ -64,7 +65,7 @@ fn call<const N: usize>(msg: &mut Message<N>) -> Result<(), Error> {
             break;
         }
     }
-    barrier();
+    crate::mmu::clean_invalidate(ptr as usize, len);
 
     // SAFETY: `ptr` points into `msg`, which the firmware has just written.
     let code = unsafe { ptr.add(1).read_volatile() };
@@ -73,12 +74,6 @@ fn call<const N: usize>(msg: &mut Message<N>) -> Result<(), Error> {
     } else {
         Err(Error)
     }
-}
-
-#[inline(always)]
-fn barrier() {
-    // SAFETY: a data synchronization barrier has no other effect.
-    unsafe { core::arch::asm!("dsb sy", options(nostack, preserves_flags)) };
 }
 
 /// The rate the firmware has set `clock` to, in Hz.

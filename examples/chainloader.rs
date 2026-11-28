@@ -56,15 +56,14 @@ fn main() -> ! {
 
         uart.write_str("GO").ok();
         uart.flush();
-        // SAFETY: the program was just written to PROGRAM_ADDR and its CRC
-        // checked. With the MMU and caches off, a DSB and an instruction
-        // cache invalidate make the new code visible before the branch.
+        // The program sits in the data cache; make it visible to instruction
+        // fetch. The program's `_start` takes over the MMU with its own
+        // identity-mapped tables.
+        rpi_hal::mmu::sync_instructions(PROGRAM_ADDR, size);
+        // SAFETY: the program was just written to PROGRAM_ADDR, its CRC
+        // checked and the caches synced.
         unsafe {
             core::arch::asm!(
-                "dsb sy",
-                "ic iallu",
-                "dsb sy",
-                "isb",
                 "mov x0, xzr",
                 "br {entry}",
                 entry = in(reg) PROGRAM_ADDR,
