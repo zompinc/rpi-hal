@@ -73,20 +73,21 @@ opt-level = 1
 # Unreleased embassy and xarxa changes the WiFi programs need, pinned to
 # commits on forks until they are released: cyw43's BCM43430 support
 # (embassy-rs/embassy#7673, merged but not released), configurable queue
-# lengths (#7676), and the DHCP server's authoritative mode in xarxa and
-# embassy-net. Every embassy crate in the build comes from the same commit.
+# lengths (#7676), a host-side WPA2 authenticator, and the DHCP server's
+# authoritative mode in xarxa and embassy-net. Every embassy crate in the
+# build comes from the same commit.
 # To work on local checkouts, point these at them with
 # `path = ".../embassy/cyw43"` and so on, and don't commit that.
 [patch.crates-io]
-cyw43 = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-executor = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-futures = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-net = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-net-driver-channel = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-sync = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-time = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-time-driver = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
-embassy-time-queue-utils = { git = "https://github.com/virzak/embassy", rev = "3270d89cdfd353f77e6e1c75238a81ec7ed3aa4a" }
+cyw43 = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-executor = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-futures = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-net = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-net-driver-channel = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-sync = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-time = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-time-driver = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
+embassy-time-queue-utils = { git = "https://github.com/virzak/embassy", rev = "1d7c2e2b21355cfb78d5f31b8eda793869bbb60e" }
 
 [patch."https://github.com/embassy-rs/xarxa"]
 xarxa = { git = "https://github.com/virzak/xarxa", rev = "ff5769fb1b03318aa3f7659faedb287fce776c7d" }
