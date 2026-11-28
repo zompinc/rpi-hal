@@ -78,6 +78,7 @@ fn main() -> ! {
         delay.delay_ms(period);
         led.set_high().ok();
         delay.delay_ms(period);
+        uart.poll_reset_request();
     }
 }
 
@@ -271,10 +272,12 @@ fn block_on<F: Future>(fut: F) -> F::Output {
 fn panic(_: &core::panic::PanicInfo) -> ! {
     let mut led = gpio::Output::new(ACT_LED);
     let mut delay = timer::Delay;
+    let mut uart = MiniUart::steal();
     loop {
         led.set_low().ok();
         delay.delay_ms(50);
         led.set_high().ok();
         delay.delay_ms(50);
+        uart.poll_reset_request();
     }
 }

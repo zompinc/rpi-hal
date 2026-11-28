@@ -4,13 +4,18 @@
 
 ENTRY(_start)
 
-/* The stack grows down from the load address. Below it sit only the armstub
- * and its spin table, in the first page. */
-__stack_top = 0x80000;
+/* The address the firmware loads the image at: 0x80000 by default, or what
+ * `--defsym=__load_address=...` sets (the chainloader runs at 0x2000000, set
+ * with `kernel_address` in config.txt). */
+PROVIDE(__load_address = 0x80000);
+
+/* The stack grows down from the load address. Below 0x80000 sit only the
+ * armstub and its spin table, in the first page. */
+__stack_top = __load_address;
 
 SECTIONS
 {
-  . = 0x80000;
+  . = __load_address;
 
   .text : {
     KEEP(*(.text._start))

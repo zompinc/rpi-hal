@@ -27,7 +27,13 @@ for f in $fw_files; do
 done
 (cd "$fw_dir" && sha256sum -c --quiet "$root/boot/firmware.sha256")
 
-cargo build --release --example "$example"
+if [ "$example" = chainloader ]; then
+  # The loader runs high in RAM so the program it loads can take 0x80000.
+  loader_addr=0x2000000
+  cargo rustc --release --example chainloader --     -C link-arg=--defsym=__load_address=$loader_addr
+else
+  cargo build --release --example "$example"
+fi
 elf=target/aarch64-unknown-none-softfloat/release/examples/$example
 
 sd=artifacts/sd
@@ -37,6 +43,12 @@ for f in $fw_files; do
   cp "$fw_dir/$f" "$sd/"
 done
 cp boot/config.txt "$sd/"
+if [ "$example" = chainloader ]; then
+  printf '
+# Load the chainloader where it expects to run.
+kernel_address=%s
+'     "$loader_addr" >> "$sd/config.txt"
+fi
 rust-objcopy -O binary "$elf" "$sd/kernel8.img"
 
 echo "SD card files in $sd:"

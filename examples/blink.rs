@@ -35,6 +35,7 @@ fn main() -> ! {
         delay.delay_ms(250);
         led.set_high().ok();
         delay.delay_ms(250);
+        uart.poll_reset_request();
         ticks = ticks.wrapping_add(1);
         writeln!(uart, "tick {ticks}").ok();
     }
@@ -42,13 +43,16 @@ fn main() -> ! {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    // Flicker the LED fast so a panic is visible without a console.
+    // Flicker the LED fast so a panic is visible without a console, and
+    // stay resettable from the host.
     let mut led = gpio::Output::new(ACT_LED);
     let mut delay = timer::Delay;
+    let mut uart = MiniUart::steal();
     loop {
         led.set_low().ok();
         delay.delay_ms(50);
         led.set_high().ok();
         delay.delay_ms(50);
+        uart.poll_reset_request();
     }
 }

@@ -1,5 +1,6 @@
 # Cargo build output
 /target/
+/tools/rpi-run/target/
 
 # Boot images and downloaded Pi firmware, made by scripts/build-image.sh
 /artifacts/

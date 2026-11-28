@@ -6,7 +6,7 @@
 //! from the firmware's *measured* core clock: on a Zero 2 W the clock runs at
 //! 400 MHz while the plain get-rate call still reports 250 MHz.
 
-use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio};
+use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio, watchdog};
 use core::fmt;
 
 const BASE: usize = PERIPHERAL_BASE + 0x21_5000;
@@ -22,6 +22,7 @@ const MU_BAUD: usize = BASE + 0x68;
 
 const LSR_DATA_READY: u32 = 1 << 0;
 const LSR_TX_EMPTY: u32 = 1 << 5;
+const LSR_TX_IDLE: u32 = 1 << 6;
 
 /// Core clock assumed if the firmware does not report one.
 const FALLBACK_CORE_CLOCK_HZ: u32 = 250_000_000;
@@ -33,7 +34,12 @@ const RX_PIN: u8 = 15;
 #[derive(Debug)]
 pub struct MiniUart {
     core_clock_hz: u32,
+    reset_run: u8,
 }
+
+/// Bytes the host sends to reset the board into the chainloader: three
+/// Ctrl-D (EOT) in a row. See [`MiniUart::poll_reset_request`].
+pub const RESET_REQUEST: [u8; 3] = [0x04; 3];
 
 impl MiniUart {
     /// Takes GPIO 14 and 15 and starts the UART at `baud`.
@@ -56,13 +62,19 @@ impl MiniUart {
         }
 
         mmio::write(MU_CNTL, 0b11); // receiver and transmitter on
-        Self { core_clock_hz }
+        Self {
+            core_clock_hz,
+            reset_run: 0,
+        }
     }
 
     /// A second handle to a UART that [`MiniUart::new`] already started, for
     /// logging from code that cannot borrow the first one.
     pub fn steal() -> Self {
-        Self { core_clock_hz: 0 }
+        Self {
+            core_clock_hz: 0,
+            reset_run: 0,
+        }
     }
 
     /// The VPU core clock the baud rate was derived from, in Hz.
@@ -78,9 +90,32 @@ impl MiniUart {
         mmio::write(MU_IO, u32::from(byte));
     }
 
+    /// Waits until every byte written so far has left the transmitter.
+    pub fn flush(&mut self) {
+        while mmio::read(MU_LSR) & LSR_TX_IDLE == 0 {
+            core::hint::spin_loop();
+        }
+    }
+
     /// Returns a received byte, if one is waiting.
     pub fn read_byte(&mut self) -> Option<u8> {
         (mmio::read(MU_LSR) & LSR_DATA_READY != 0).then(|| mmio::read(MU_IO) as u8)
+    }
+
+    /// Reads waiting bytes and resets the board if they end with
+    /// [`RESET_REQUEST`]. Call it from a program's main loop so the host can
+    /// load the next program without a power cycle. Other bytes are dropped.
+    pub fn poll_reset_request(&mut self) {
+        while let Some(byte) = self.read_byte() {
+            if byte == RESET_REQUEST[0] {
+                self.reset_run += 1;
+                if usize::from(self.reset_run) == RESET_REQUEST.len() {
+                    watchdog::reset();
+                }
+            } else {
+                self.reset_run = 0;
+            }
+        }
     }
 }
 
