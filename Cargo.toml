@@ -14,10 +14,33 @@ embedded-hal = "1.0.0"
 embedded-hal-async = "1.0.0"
 sdio = "0.5.0"
 
+critical-section = { version = "1.2.0", optional = true, features = ["restore-state-u64"] }
+embassy-executor = { version = "0.10.0", optional = true }
+embassy-time-driver = { version = "0.2.2", optional = true, features = ["tick-hz-1_000_000"] }
+embassy-time-queue-utils = { version = "0.3.2", optional = true }
+
+[dev-dependencies]
+cyw43 = { version = "0.7.0", features = ["log"] }
+embassy-time = "0.5.1"
+log = "0.4"
+static_cell = "2.1.1"
+
 [features]
 default = ["rt"]
 # Boot code (`_start`), the linker script and the `entry!` macro.
 rt = []
+# Runs embassy: an executor, a time driver on the system timer and a
+# critical section (`rpi_hal::embassy`).
+embassy = [
+  "dep:critical-section",
+  "dep:embassy-executor",
+  "dep:embassy-time-driver",
+  "dep:embassy-time-queue-utils",
+]
+
+[[example]]
+name = "wifi_scan"
+required-features = ["embassy"]
 
 [profile.release]
 debug = true

@@ -1,0 +1,5 @@
+# embassy's main branch needs 1.100 (core::mem::DropGuard); match it.
+[toolchain]
+channel = "1.100"
+components = ["rustfmt", "clippy", "llvm-tools"]
+targets = ["aarch64-unknown-none-softfloat"]

@@ -5,6 +5,8 @@
 
 #![no_std]
 
+#[cfg(feature = "embassy")]
+pub mod embassy;
 pub mod gpio;
 pub mod mailbox;
 pub mod mini_uart;

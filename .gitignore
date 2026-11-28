@@ -13,3 +13,6 @@ node_modules/
 !/.vscode/settings.json
 !/.vscode/tasks.json
 !/.vscode/extensions.json
+
+# Personal cargo overrides (see .cargo/local-embassy.toml.example)
+/.cargo/local-embassy.toml

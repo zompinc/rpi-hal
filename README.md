@@ -11,17 +11,19 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | Mailbox (firmware clock queries)         | Works on hardware                                                                      |
 | SDHCI `MmcBus` for embassy's `cyw43`     | Brings up the WiFi chip over 4-bit SDIO at 25 MHz and reads its chip ID (`sdio_probe`) |
 | Serial chainloader and `cargo run`       | Works on hardware                                                                      |
-| WiFi chip support in `cyw43`             | Next, upstream in [embassy](https://github.com/embassy-rs/embassy)                     |
+| MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
+| embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
+| WiFi via `cyw43`                         | Scans (`wifi_scan`); BCM43430 support not yet upstream                                 |
 | PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic)                       |
 | DWC2 USB device                          | Planned                                                                                |
 
-Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches off.
+Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on.
 
 ## Hardware notes
 
 Read from a Zero 2 W (board revision `902120`) running Linux:
 
-- WiFi and Bluetooth: **BCM43430B0** (brcmfmac `BCM43430/2`, SDIO ID `02d0:a9a6`). Other Zero 2 W revisions carry a CYW43436 instead. Linux loads `brcmfmac43430b0-sdio` and the Bluetooth patch `BCM43430B0.hcd`.
+- WiFi and Bluetooth: **BCM43430B0** (brcmfmac `BCM43430/2`, SDIO ID `02d0:a9a6`), which is the CYW43436: Raspberry Pi's `brcmfmac43430b0-sdio` firmware files are links to the 43436 ones. Its cores sit where the CYW43439's do, with 512 KiB of SOCSRAM. Linux loads the Bluetooth patch `BCM43430B0.hcd`.
 - The WiFi chip's SDIO bus is on the Arasan SDHCI at `0x3F300000`; the SD card uses `sdhost` at `0x3F202000`.
 - Bluetooth HCI runs over the PL011 (`0x3F201000`). The debug console therefore uses the mini UART on GPIO 14 (TX) and 15 (RX).
 - ACT LED: GPIO 29, active-low.
@@ -59,7 +61,19 @@ cargo run --release --example sdio_probe -- --until "PASS|FAIL"
 
 `rpi-run` (cargo's runner for the Pi target) resets the running program back into the loader, sends the new one and prints the console with timestamps. It uses the only USB serial port present, or the one in `RPI_PORT` or `--port`. With `--until`, it exits 0 on the first line containing one of the `|`-separated texts and 1 after `--timeout` seconds (default 30).
 
-A program can only be reset from the host if its main loop calls `MiniUart::poll_reset_request()`; otherwise power-cycle the Pi.
+A program can only be reset from the host if its main loop calls `MiniUart::poll_reset_request()`; otherwise power-cycle the Pi. Programs are sent at 921600 baud (`--baud` changes it), so a 550 KB program with the WiFi firmware loads in about 8 s.
+
+## WiFi
+
+The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the `wifi_scan` example needs BCM43430 support in `cyw43`, which is not released yet. Until both are, build against a local embassy checkout:
+
+```sh
+scripts/fetch-wifi-firmware.sh    # firmware, CLM and NVRAM into artifacts/wifi/
+cp .cargo/local-embassy.toml.example .cargo/local-embassy.toml    # then set the path
+cargo --config .cargo/local-embassy.toml run --release --features embassy --example wifi_scan
+```
+
+On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready to scan after about 1.1 s.
 
 ## Boot from the SD card
 
