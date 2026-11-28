@@ -1,4 +1,4 @@
-//! The VideoCore mailbox property interface (channel 8), for asking the GPU
+//! The GPU's mailbox property interface (channel 8), for asking its
 //! firmware about clocks, power and the board.
 
 use crate::{PERIPHERAL_BASE, mmio};
@@ -14,7 +14,7 @@ const CHANNEL_PROPERTY: u32 = 8;
 const REQUEST: u32 = 0;
 const RESPONSE_OK: u32 = 0x8000_0000;
 
-/// The VideoCore sees ARM RAM through this alias, uncached in its L2.
+/// The GPU sees ARM RAM through this alias, uncached in its L2.
 const BUS_ALIAS: u32 = 0xC000_0000;
 
 const TAG_GET_CLOCK_RATE: u32 = 0x0003_0002;
@@ -25,10 +25,15 @@ const TAG_GET_CLOCK_RATE_MEASURED: u32 = 0x0003_0047;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Clock {
+    /// The Arasan SDHCI ("EMMC") controller's base clock.
     Emmc = 1,
+    /// The PL011 UART's reference clock.
     Uart = 2,
+    /// The Cortex-A53 cores.
     Arm = 3,
+    /// The VPU core clock, which also clocks the mini UART.
     Core = 4,
+    /// The second SDHCI controller (Pi 4 only).
     Emmc2 = 12,
 }
 
@@ -68,6 +73,7 @@ fn call<const N: usize>(msg: &mut Message<N>) -> Result<(), Error> {
     crate::mmu::clean_invalidate(ptr as usize, len);
 
     // SAFETY: `ptr` points into `msg`, which the firmware has just written.
+    #[allow(unsafe_code)]
     let code = unsafe { ptr.add(1).read_volatile() };
     if code == RESPONSE_OK {
         Ok(())
@@ -77,16 +83,28 @@ fn call<const N: usize>(msg: &mut Message<N>) -> Result<(), Error> {
 }
 
 /// The rate the firmware has set `clock` to, in Hz.
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer or does not know the clock.
 pub fn clock_rate(clock: Clock) -> Result<u32, Error> {
     clock_query(TAG_GET_CLOCK_RATE, clock)
 }
 
 /// The rate of `clock` as the firmware measures it right now, in Hz.
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer or does not know the clock.
 pub fn measured_clock_rate(clock: Clock) -> Result<u32, Error> {
     clock_query(TAG_GET_CLOCK_RATE_MEASURED, clock)
 }
 
 /// The highest rate the firmware may set `clock` to, in Hz.
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer or does not know the clock.
 pub fn max_clock_rate(clock: Clock) -> Result<u32, Error> {
     clock_query(TAG_GET_MAX_CLOCK_RATE, clock)
 }
@@ -104,6 +122,7 @@ fn clock_query(tag: u32, clock: Clock) -> Result<u32, Error> {
     ]);
     call(&mut msg)?;
     // SAFETY: the reply was written in place by the firmware.
+    #[allow(unsafe_code)]
     let (id, rate) = unsafe {
         let p = msg.0.as_ptr();
         (p.add(5).read_volatile(), p.add(6).read_volatile())

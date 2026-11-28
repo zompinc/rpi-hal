@@ -37,11 +37,12 @@ async fn app(spawner: Spawner) {
                 timer::now_us() / 1000
             )
             .ok();
-            wifi::idle().await
+            // Keeps `control`, and with it the AP, alive.
+            wifi::idle().await;
         }
         Err(e) => {
             writeln!(uart, "FAIL: {e}").ok();
+            wifi::idle().await;
         }
     }
-    wifi::idle().await
 }

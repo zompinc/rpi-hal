@@ -34,6 +34,7 @@ impl embassy_executor::pender::Pender for SpinPender {
 }
 
 /// Runs the embassy executor on this core. `init` spawns the first tasks.
+#[allow(unsafe_code)]
 pub fn run(init: impl FnOnce(Spawner)) -> ! {
     static mut EXECUTOR: Option<raw::Executor> = None;
     let slot = &raw mut EXECUTOR;
@@ -84,6 +85,7 @@ critical_section::set_impl!(DaifCriticalSection);
 
 // SAFETY: masking IRQ and FIQ makes the section exclusive on this single
 // core, and release restores exactly the state acquire saved.
+#[allow(unsafe_code)]
 unsafe impl critical_section::Impl for DaifCriticalSection {
     unsafe fn acquire() -> critical_section::RawRestoreState {
         let daif: u64;

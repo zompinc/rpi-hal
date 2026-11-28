@@ -1,4 +1,4 @@
-//! WiFi bring-up shared by the WiFi examples: powers the chip, starts
+//! WiFi bring-up shared by the WiFi programs: powers the chip, starts
 //! `cyw43` over [`Sdhci`] with the CYW43436 firmware, spawns its runner and
 //! loads the CLM. Also a `log` backend on the console and a panic handler.
 
@@ -14,11 +14,19 @@ const WL_ON: u8 = 41;
 const WIFI_LPO_CLK: u8 = 43;
 const SDIO_HZ: u32 = 25_000_000;
 
-static FIRMWARE: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(
-    "../../artifacts/wifi/brcmfmac43436-sdio.bin"
+// From scripts/fetch-wifi-firmware.sh, in the repository's artifacts/.
+static FIRMWARE: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../artifacts/wifi/brcmfmac43436-sdio.bin"
+)));
+static CLM: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../artifacts/wifi/brcmfmac43436-sdio.clm_blob"
 ));
-static CLM: &[u8] = include_bytes!("../../artifacts/wifi/brcmfmac43436-sdio.clm_blob");
-static NVRAM: &Aligned<A4, [u8]> = &Aligned(*include_bytes!("../../artifacts/wifi/nvram.bin"));
+static NVRAM: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../artifacts/wifi/nvram.bin"
+)));
 
 type Runner = cyw43::Runner<'static, cyw43::SdioBus<Sdhci>, cyw43::Cyw43430>;
 
@@ -26,6 +34,7 @@ type Runner = cyw43::Runner<'static, cyw43::SdioBus<Sdhci>, cyw43::Cyw43430>;
 pub async fn start(
     spawner: Spawner,
 ) -> Result<(cyw43::Control<'static>, cyw43::NetDriver<'static>), &'static str> {
+    static STATE: StaticCell<cyw43::State> = StaticCell::new();
     let mut uart = MiniUart::steal();
 
     // The 32 kHz sleep clock on GPCLK2, then a power cycle through WL_ON.
@@ -38,7 +47,6 @@ pub async fn start(
     Timer::after_millis(250).await;
 
     let bus = Sdhci::new().map_err(|_| "no SDHCI base clock")?;
-    static STATE: StaticCell<cyw43::State> = StaticCell::new();
     let state = STATE.init(cyw43::State::new());
 
     let start = timer::now_us();
@@ -56,7 +64,7 @@ pub async fn start(
     // Raspberry Pi's CLM for this chip has no worldwide "XX" (its NVRAM says
     // ccode=ALL), so the default country fails with BCME_BADARG: name one.
     let mut config = cyw43::Config::default();
-    config.country = cyw43::countries::CANADA;
+    config.country = cyw43::countries::UNITED_STATES;
     control.init(CLM, config).await;
     let mac = control.address().await;
     writeln!(
@@ -82,7 +90,7 @@ async fn wifi_runner(runner: Runner) -> ! {
 /// Starts the console and sends `log` records (from `cyw43`) to it.
 pub fn init_console(name: &str) {
     let mut uart = MiniUart::new(115_200);
-    writeln!(uart, "\nrpi-hal {name}").ok();
+    writeln!(uart, "\nrpi-hal {} {name}", env!("FIRMWARE_VERSION")).ok();
     log::set_logger(&LOGGER).ok();
     log::set_max_level(log::LevelFilter::Info);
 }

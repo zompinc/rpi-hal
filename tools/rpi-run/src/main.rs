@@ -4,6 +4,7 @@
 //!
 //! ```text
 //! rpi-run <elf> [--port PORT] [--until TEXT[|TEXT...]] [--timeout SECONDS] [--baud RATE]
+//! rpi-run --version
 //! ```
 //!
 //! The port comes from `--port`, else `RPI_PORT`, else the only USB serial
@@ -49,6 +50,10 @@ fn parse_args() -> Result<Args> {
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
         match arg.as_str() {
+            "--version" => {
+                println!("rpi-run {}", env!("RPI_RUN_VERSION"));
+                std::process::exit(0);
+            }
             "--port" => port = Some(value("--port")?),
             "--until" => until = value("--until")?.split('|').map(String::from).collect(),
             "--timeout" => {
@@ -100,9 +105,10 @@ fn elf_to_image(path: &str) -> Result<Vec<u8>> {
         .map(|(a, b)| a + b.len() as u64)
         .max()
         .unwrap_or(base);
-    let mut image = vec![0u8; (end - base) as usize];
+    let too_big = |_| format!("{path}: image too large");
+    let mut image = vec![0u8; usize::try_from(end - base).map_err(too_big)?];
     for (addr, bytes) in segments {
-        let off = (addr - base) as usize;
+        let off = usize::try_from(addr - base).map_err(too_big)?;
         image[off..off + bytes.len()].copy_from_slice(bytes);
     }
     Ok(image)
@@ -192,8 +198,9 @@ fn load(port: &mut dyn serialport::SerialPort, image: &[u8], rate: u32) -> Resul
     port.clear(serialport::ClearBuffer::Input)
         .map_err(|e| e.to_string())?;
 
+    let size = u32::try_from(image.len()).map_err(|_| "image too large for the loader")?;
     let mut header = b"LOAD".to_vec();
-    header.extend_from_slice(&(image.len() as u32).to_le_bytes());
+    header.extend_from_slice(&size.to_le_bytes());
     header.extend_from_slice(&rate.to_le_bytes());
     port.write_all(&header).map_err(io)?;
     match &read_reply(port, Duration::from_secs(2))? {
@@ -208,7 +215,8 @@ fn load(port: &mut dyn serialport::SerialPort, image: &[u8], rate: u32) -> Resul
     port.write_all(image).map_err(io)?;
     port.write_all(&crc32(image).to_le_bytes()).map_err(io)?;
     port.flush().map_err(io)?;
-    let send_time = Duration::from_secs_f64(image.len() as f64 * 10.0 / f64::from(rate));
+    // Ten bits a byte on the wire (start, eight data, stop).
+    let send_time = Duration::from_secs_f64(f64::from(size) * 10.0 / f64::from(rate));
     let reply = read_reply(port, send_time + Duration::from_secs(2));
     // Back to the console rate before the loader's hand-over pause ends.
     set_rate(port, BAUD)?;

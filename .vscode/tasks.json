@@ -3,34 +3,43 @@
   "tasks": [
     {
       "label": "build",
-      "detail": "Builds an example as kernel8.img and assembles artifacts/sd/",
+      "detail": "Builds a program in firmware/ as kernel8.img and assembles artifacts/sd/",
       "type": "process",
       "command": "bash",
-      "args": ["${workspaceFolder}/scripts/build-image.sh", "${input:example}"],
+      "args": ["${workspaceFolder}/scripts/build-image.sh", "${input:program}"],
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": ["$rustc"]
     },
     {
-      "label": "Pi: run example",
-      "detail": "Sends an example to a Pi running the chainloader and shows its console",
+      "label": "Pi: run program",
+      "detail": "Sends a program to a Pi running the chainloader and shows its console",
       "type": "process",
       "command": "cargo",
-      "args": ["run", "--release", "--example", "${input:example}"],
+      "args": ["run", "--release", "--bin", "${input:program}"],
       "problemMatcher": ["$rustc"]
     },
     {
       "label": "lint: clippy",
       "type": "process",
       "command": "cargo",
-      "args": ["clippy", "--release", "--examples", "--", "-D", "warnings"],
+      "args": [
+        "clippy",
+        "--release",
+        "--workspace",
+        "--lib",
+        "--bins",
+        "--",
+        "-D",
+        "warnings"
+      ],
       "problemMatcher": ["$rustc"]
     }
   ],
   "inputs": [
     {
-      "id": "example",
+      "id": "program",
       "type": "pickString",
-      "description": "Example to build",
+      "description": "Program to build",
       "options": ["blink", "sdio_probe", "chainloader"],
       "default": "blink"
     }

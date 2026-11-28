@@ -2,10 +2,12 @@
 # not released yet (the BCM43430 support in cyw43). Copy to
 # .cargo/local-embassy.toml, set the path, and pass it to cargo:
 #
-#   cargo --config .cargo/local-embassy.toml run --release --features embassy --example wifi_scan
+#   cargo --config .cargo/local-embassy.toml run --release --features rpi-hal-firmware/wifi --bin wifi_scan
 #
 # Every embassy crate in the build is patched, so none comes from both
-# sources.
+# sources. Cargo writes the patched paths into Cargo.lock: don't commit that
+# (`git checkout Cargo.lock`). CI uses this file too, against a pinned
+# embassy commit.
 [patch.crates-io]
 cyw43 = { path = "<embassy checkout>/cyw43" }
 embassy-executor = { path = "<embassy checkout>/embassy-executor" }

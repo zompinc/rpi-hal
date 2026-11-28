@@ -42,7 +42,7 @@ rpi_hal::entry!(main);
 fn main() -> ! {
     let mut uart = MiniUart::new(115_200);
     let mut delay = timer::Delay;
-    writeln!(uart, "\nrpi-hal sdio_probe").ok();
+    writeln!(uart, "\nrpi-hal {} sdio_probe", env!("FIRMWARE_VERSION")).ok();
 
     let result = block_on(probe(&mut uart));
     if result.is_err() {
@@ -53,6 +53,7 @@ fn main() -> ! {
         )
         .ok();
         // SAFETY: GPIO function-select and level registers, read only.
+        #[allow(unsafe_code)]
         let gpio = |off: usize| unsafe {
             core::ptr::read_volatile((rpi_hal::PERIPHERAL_BASE + 0x20_0000 + off) as *const u32)
         };
@@ -90,6 +91,7 @@ async fn probe(uart: &mut MiniUart) -> Result<(), MmcError> {
     gpio::set_pull(WIFI_LPO_CLK, gpio::Pull::None);
     gpio::set_function(WIFI_LPO_CLK, gpio::Function::Alt0);
     // SAFETY: clock manager registers, read only.
+    #[allow(unsafe_code)]
     let (ctl, div) = unsafe {
         (
             core::ptr::read_volatile(CM_GP2CTL as *const u32),
@@ -137,12 +139,7 @@ async fn probe(uart: &mut MiniUart) -> Result<(), MmcError> {
         }
     }
 
-    card.cmd52_write(FUNC_BACKPLANE, SBADDR_LOW, (CHIPCOMMON_BASE >> 8) as u8)
-        .await?;
-    card.cmd52_write(FUNC_BACKPLANE, SBADDR_MID, (CHIPCOMMON_BASE >> 16) as u8)
-        .await?;
-    card.cmd52_write(FUNC_BACKPLANE, SBADDR_HIGH, (CHIPCOMMON_BASE >> 24) as u8)
-        .await?;
+    set_window(&mut card, CHIPCOMMON_BASE).await?;
 
     let mut buf: Aligned<A4, [u8; 4]> = Aligned([0; 4]);
     let addr = (CHIPCOMMON_BASE & 0x7FFF) | SB_ACCESS_32;
@@ -188,13 +185,14 @@ async fn bp_write32(card: &mut Card, addr: u32, value: u32) -> Result<(), MmcErr
         .await
 }
 
+/// Points the 32 KiB backplane window at `addr`: its address bits 15-31 go
+/// into the three SBADDR registers.
 async fn set_window(card: &mut Card, addr: u32) -> Result<(), MmcError> {
-    card.cmd52_write(FUNC_BACKPLANE, SBADDR_LOW, (addr >> 8) as u8 & 0x80)
+    let [_, low, mid, high] = addr.to_le_bytes();
+    card.cmd52_write(FUNC_BACKPLANE, SBADDR_LOW, low & 0x80)
         .await?;
-    card.cmd52_write(FUNC_BACKPLANE, SBADDR_MID, (addr >> 16) as u8)
-        .await?;
-    card.cmd52_write(FUNC_BACKPLANE, SBADDR_HIGH, (addr >> 24) as u8)
-        .await
+    card.cmd52_write(FUNC_BACKPLANE, SBADDR_MID, mid).await?;
+    card.cmd52_write(FUNC_BACKPLANE, SBADDR_HIGH, high).await
 }
 
 /// Prints the AI enumeration ROM: component (CI) and address (ADDR) entries.

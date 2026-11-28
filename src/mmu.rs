@@ -26,7 +26,7 @@ const XN: u64 = 1 << 54;
 /// MAIR: attribute 0 Normal write-back read/write-allocate, attribute 1
 /// Device-nGnRnE.
 const MAIR: u64 = 0xFF;
-/// TCR_EL2: 4 GiB of VA (T0SZ = 32, so walks start at level 1), 4 KiB
+/// `TCR_EL2`: 4 GiB of VA (T0SZ = 32, so walks start at level 1), 4 KiB
 /// granule, write-back cacheable inner-shareable walks, 32-bit PA. Bits 31
 /// and 23 are RES1.
 const TCR: u64 = (1 << 31) | (1 << 23) | (0b11 << 12) | (0b01 << 10) | (0b01 << 8) | 32;
@@ -46,6 +46,8 @@ static mut L2: Table = Table([0; ENTRIES]);
 
 /// Builds the tables and turns on the MMU and caches. Called once from
 /// `_start`, on core 0, before any Rust code that relies on atomics.
+// SAFETY (no_mangle): `_start` calls this symbol, and nothing else defines it.
+#[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 extern "C" fn __rpi_hal_mmu_init() {
     let el: u64;
@@ -105,6 +107,7 @@ const LINE: usize = 64;
 /// Cleans and invalidates the data cache over `start..start + len`, so a
 /// bus master that bypasses the cache (the GPU, DMA) sees what the CPU
 /// wrote, and the CPU then sees what the master writes.
+#[allow(unsafe_code)]
 pub fn clean_invalidate(start: usize, len: usize) {
     let mut addr = start & !(LINE - 1);
     while addr < start + len {
@@ -120,6 +123,7 @@ pub fn clean_invalidate(start: usize, len: usize) {
 /// Makes freshly written code at `start..start + len` visible to
 /// instruction fetch: cleans the data cache to the point of unification and
 /// invalidates the instruction cache.
+#[allow(unsafe_code)]
 pub fn sync_instructions(start: usize, len: usize) {
     let mut addr = start & !(LINE - 1);
     while addr < start + len {
@@ -135,6 +139,6 @@ pub fn sync_instructions(start: usize, len: usize) {
             "dsb ish",
             "isb",
             options(nostack, preserves_flags)
-        )
-    };
+        );
+    }
 }

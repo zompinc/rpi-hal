@@ -5,7 +5,7 @@
 //! with BCM43430 support (see `.cargo/local-embassy.toml.example`):
 //!
 //! ```text
-//! cargo --config .cargo/local-embassy.toml run --release --features embassy --example wifi_scan
+//! cargo --config .cargo/local-embassy.toml run --release --features rpi-hal-firmware/wifi --bin wifi_scan
 //! ```
 
 #![no_std]
@@ -33,7 +33,7 @@ async fn app(spawner: Spawner) {
         Ok(n) => writeln!(uart, "PASS: {n} access points").ok(),
         Err(e) => writeln!(uart, "FAIL: {e}").ok(),
     };
-    wifi::idle().await
+    wifi::idle().await;
 }
 
 async fn scan(spawner: Spawner) -> Result<usize, &'static str> {

@@ -45,6 +45,7 @@ pub const RESET_REQUEST: [u8; 3] = [0x04; 3];
 
 impl MiniUart {
     /// Takes GPIO 14 and 15 and starts the UART at `baud`.
+    #[must_use]
     pub fn new(baud: u32) -> Self {
         mmio::write(AUX_ENABLES, mmio::read(AUX_ENABLES) | 1);
         mmio::write(MU_CNTL, 0);
@@ -70,6 +71,7 @@ impl MiniUart {
 
     /// A second handle to a UART that [`MiniUart::new`] already started, for
     /// logging from code that cannot borrow the first one.
+    #[must_use]
     pub fn steal() -> Self {
         Self {
             core_clock_hz: mailbox::measured_clock_rate(mailbox::Clock::Core)
@@ -79,6 +81,7 @@ impl MiniUart {
     }
 
     /// The VPU core clock the baud rate was derived from, in Hz.
+    #[must_use]
     pub fn core_clock_hz(&self) -> u32 {
         self.core_clock_hz
     }
@@ -106,7 +109,8 @@ impl MiniUart {
 
     /// Returns a received byte, if one is waiting.
     pub fn read_byte(&mut self) -> Option<u8> {
-        (mmio::read(MU_LSR) & LSR_DATA_READY != 0).then(|| mmio::read(MU_IO) as u8)
+        // The received byte is the register's low byte.
+        (mmio::read(MU_LSR) & LSR_DATA_READY != 0).then(|| mmio::read(MU_IO).to_le_bytes()[0])
     }
 
     /// Reads waiting bytes and resets the board if they end with
