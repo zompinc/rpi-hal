@@ -14,31 +14,55 @@
 //! }
 //! ```
 //!
-//! There is one core and no interrupts yet, so the executor spins: it polls
-//! ready tasks, then wakes the timers that have expired, forever.
+//! The executor sleeps when it has nothing to do: it polls ready tasks,
+//! wakes the timers that have expired, and if nothing woke meanwhile, arms
+//! system timer channel 1 for the next timer and waits for an interrupt
+//! (`wfi`). Any interrupt wakes it: the timer's, or a driver's whose handler
+//! wakes a task. A task that wakes itself (polls) keeps it awake.
 
-use crate::timer;
+use crate::{irq, timer};
 use core::{
     arch::asm,
     cell::RefCell,
-    sync::atomic::{AtomicU32, AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     task::Waker,
 };
 use critical_section::Mutex;
 use embassy_executor::{Spawner, raw};
 use embassy_time_queue_utils::Queue;
 
-struct SpinPender;
+/// Set when a task is woken, from a task or an interrupt handler; cleared
+/// before each poll.
+static PENDED: AtomicBool = AtomicBool::new(false);
 
-embassy_executor::pender_impl!(SpinPender);
+struct WfiPender;
 
-impl embassy_executor::pender::Pender for SpinPender {
+embassy_executor::pender_impl!(WfiPender);
+
+impl embassy_executor::pender::Pender for WfiPender {
     fn pend(_context: *mut ()) {
-        // The executor loop never sleeps, so there is nothing to wake.
+        // An interrupt handler that pends has already ended `wfi`; a task
+        // that pends runs before the loop sleeps, which sees the flag.
+        PENDED.store(true, Ordering::Release);
     }
 }
 
+/// Times the executor went to sleep, and the microseconds it spent asleep.
+static SLEEPS: AtomicU32 = AtomicU32::new(0);
+static ASLEEP_US: AtomicU64 = AtomicU64::new(0);
+
+/// How many times the executor has slept, and for how many microseconds in
+/// all: idle time, as a share of [`timer::now_us`] elapsed.
+#[must_use]
+pub fn idle_stats() -> (u32, u64) {
+    (
+        SLEEPS.load(Ordering::Relaxed),
+        ASLEEP_US.load(Ordering::Relaxed),
+    )
+}
+
 /// Runs the embassy executor on this core. `init` spawns the first tasks.
+/// Sets up interrupts ([`irq::init`]) and takes system timer channel 1.
 #[allow(unsafe_code)]
 pub fn run(init: impl FnOnce(Spawner)) -> ! {
     static mut EXECUTOR: Option<raw::Executor> = None;
@@ -47,11 +71,37 @@ pub fn run(init: impl FnOnce(Spawner)) -> ! {
     // lives as long as the program; nothing else names `EXECUTOR`.
     let slot = unsafe { &mut *slot };
     let executor = slot.insert(raw::Executor::new(core::ptr::null_mut()));
+
+    irq::init();
+    irq::set_handler(irq::Interrupt::SystemTimer1, timer::clear_alarm);
+    timer::clear_alarm();
+    irq::enable(irq::Interrupt::SystemTimer1);
+
     init(executor.spawner());
     loop {
+        PENDED.store(false, Ordering::Release);
         // SAFETY: polled from this one place, never reentrantly.
         unsafe { executor.poll() };
-        DRIVER.wake_expired();
+        let next = DRIVER.wake_expired();
+
+        // Sleep unless something woke: with interrupts masked, so a wake
+        // between the check and `wfi` still ends it (`wfi` returns for a
+        // pending interrupt even while masked), then unmasked to run the
+        // handler.
+        // SAFETY: masks and unmasks IRQs on this core only.
+        unsafe { asm!("msr daifset, #2", options(nostack, preserves_flags)) };
+        if !PENDED.load(Ordering::Acquire) {
+            if next != u64::MAX {
+                timer::set_alarm(next);
+            }
+            let start = timer::now_us();
+            // SAFETY: waits for an interrupt; changes no state.
+            unsafe { asm!("wfi", options(nostack, preserves_flags)) };
+            SLEEPS.fetch_add(1, Ordering::Relaxed);
+            ASLEEP_US.fetch_add(timer::now_us() - start, Ordering::Relaxed);
+        }
+        // SAFETY: as above.
+        unsafe { asm!("msr daifclr, #2", options(nostack, preserves_flags)) };
     }
 }
 
@@ -75,14 +125,17 @@ pub fn timer_stats() -> (u32, u64) {
 }
 
 impl TimeDriver {
-    fn wake_expired(&self) {
+    /// Wakes the timers that have expired, and returns when the next one is
+    /// due (`u64::MAX`: none).
+    fn wake_expired(&self) -> u64 {
         critical_section::with(|cs| {
             let next = self
                 .queue
                 .borrow_ref_mut(cs)
                 .next_expiration(timer::now_us());
             NEXT_DUE.store(next, Ordering::Relaxed);
-        });
+            next
+        })
     }
 }
 

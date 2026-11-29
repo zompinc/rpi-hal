@@ -51,6 +51,8 @@ embassy-sync = { version = "0.8", optional = true }
 nerdbank-gitversioning = "=3.11.206-beta.g71caefc180"
 
 [features]
+# Programs that only need the executor and timers.
+embassy = ["rpi-hal/embassy", "dep:embassy-executor", "dep:embassy-time"]
 # The WiFi programs; they need the chip's firmware
 # (scripts/fetch-wifi-firmware.sh) and the unreleased cyw43 that the
 # workspace's [patch] pins.
@@ -77,6 +79,10 @@ bt = [
   "dep:embassy-time",
   "dep:log",
 ]
+
+[[bin]]
+name = "idle_probe"
+required-features = ["embassy"]
 
 [[bin]]
 name = "bt_probe"

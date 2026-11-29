@@ -12,12 +12,13 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | SDHCI `MmcBus` for embassy's `cyw43`     | Brings up the WiFi chip over 4-bit SDIO at 25 MHz and reads its chip ID (`sdio_probe`) |
 | Serial chainloader and `cargo run`       | Works on hardware                                                                      |
 | MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
-| embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
+| Interrupts and exception reports         | Works on hardware (`rpi_hal::irq`, `irq_probe`)                                        |
+| embassy executor and time driver         | Sleeps when idle, woken by interrupts (`embassy` feature, `idle_probe`)                |
 | WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 30-35 Mbit/s (`wifi_ap`)                   |
 | PL011 UART for the Bluetooth HCI         | bt-classic on the patched controller: discoverable, pairs (`bt_discoverable`)          |
 | DWC2 USB device                          | Planned                                                                                |
 
-Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on.
+Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on. `rpi_hal::irq` installs exception vectors there and routes the BCM2835's peripheral interrupts to EL2 (the firmware leaves `HCR_EL2.IMO` clear, which masks them). A fault prints its syndrome, return address and faulting address on the console instead of hanging. The embassy executor sleeps in `wfi` when no task is ready, with system timer channel 1 waking it for the next timer: `idle_probe` measured 99.9% of the time asleep with timer ticks within 1 µs. The drivers still poll (they wake themselves), so programs that use them don't sleep yet.
 
 ## Hardware notes
 
