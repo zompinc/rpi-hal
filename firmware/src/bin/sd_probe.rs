@@ -244,6 +244,7 @@ fn report(uart: &mut MiniUart, what: &str, blocks: u64, per_call: usize, us: u64
     clippy::cast_possible_truncation,
     reason = "test patterns wrap a counter into a byte"
 )]
+#[expect(clippy::too_many_lines, reason = "one test sequence, step by step")]
 fn write_tests(
     uart: &mut MiniUart,
     mut sd: Sd,
