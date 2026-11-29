@@ -273,7 +273,7 @@ dependencies = [
 [[package]]
 name = "cyw43"
 version = "0.7.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "aligned",
  "embassy-crypto",
@@ -316,7 +316,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 [[package]]
 name = "embassy-crypto"
 version = "0.1.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "unitrait",
 ]
@@ -324,7 +324,7 @@ dependencies = [
 [[package]]
 name = "embassy-crypto-rustcrypto"
 version = "0.1.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "aes",
  "cipher",
@@ -337,7 +337,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor"
 version = "0.10.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "cordyceps",
  "critical-section",
@@ -350,7 +350,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor-macros"
 version = "0.8.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -360,7 +360,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor-timer-queue"
 version = "0.1.1"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "unitrait",
 ]
@@ -368,12 +368,12 @@ dependencies = [
 [[package]]
 name = "embassy-futures"
 version = "0.1.2"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 
 [[package]]
 name = "embassy-net"
 version = "0.9.1"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "document-features",
  "embassy-sync",
@@ -388,7 +388,7 @@ dependencies = [
 [[package]]
 name = "embassy-net-driver-channel"
 version = "0.4.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "embassy-sync",
  "xarxa-driver",
@@ -397,7 +397,7 @@ dependencies = [
 [[package]]
 name = "embassy-sync"
 version = "0.8.0"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "critical-section",
  "embedded-io-async",
@@ -409,7 +409,7 @@ dependencies = [
 [[package]]
 name = "embassy-time"
 version = "0.5.1"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "critical-section",
  "document-features",
@@ -423,7 +423,7 @@ dependencies = [
 [[package]]
 name = "embassy-time-driver"
 version = "0.2.2"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "document-features",
 ]
@@ -431,7 +431,7 @@ dependencies = [
 [[package]]
 name = "embassy-time-queue-utils"
 version = "0.3.2"
-source = "git+https://github.com/virzak/embassy?rev=ca35bf6de7d97b26ae7d1c9226f4865884b9f047#ca35bf6de7d97b26ae7d1c9226f4865884b9f047"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "embassy-executor-timer-queue",
  "heapless",
