@@ -13,7 +13,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | Serial chainloader and `cargo run`       | Works on hardware                                                                      |
 | MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
 | embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
-| WiFi via `cyw43`                         | Scan, and the dongle's open access point at 28 Mbit/s (`wifi_ap`); WPA2 not yet        |
+| WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 27 Mbit/s (`wifi_ap`)                      |
 | PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic)                       |
 | DWC2 USB device                          | Planned                                                                                |
 
@@ -84,7 +84,7 @@ On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the c
 
 Bring-up of the access point has hung now and then, too rarely to catch since diagnostics went in; a hardware watchdog armed for 15 s resets the board if it does.
 
-WPA2 does not work yet: Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator or supplicant (the Pico W's CYW43439 firmware is built with `idauth` and `idsup`). A client associates, then times out in the key exchange. The handshake has to run on the Pi.
+Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (on the fork for now): `wifi_ap` derives the PMK once at start-up (33 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth`. Measured the same way on WPA2: 26.9 Mbit/s on average over 5 minutes, no second below 13.3 Mbit/s.
 
 ## Boot from the SD card
 

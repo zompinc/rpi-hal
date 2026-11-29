@@ -107,7 +107,21 @@ async fn app(spawner: Spawner) {
     if OPEN {
         control.start_ap_open(SSID, CHANNEL).await;
     } else {
-        control.start_ap_wpa2(SSID, PASSWORD, CHANNEL).await;
+        // Raspberry Pi's firmware has no authenticator of its own, so the
+        // 4-way handshake runs here. The PMK takes 8192 SHA-1 rounds: derive
+        // it once.
+        let pmk = cyw43::wpa2_pmk(PASSWORD, SSID);
+        writeln!(
+            uart,
+            "PMK derived in {} ms",
+            (timer::now_us() - start) / 1000
+        )
+        .ok();
+        let mut seed = [0u8; 32];
+        Rng::new().fill_bytes(&mut seed);
+        control
+            .start_ap_wpa2_host_auth(SSID, &pmk, seed, CHANNEL)
+            .await;
     }
     let bssid = control.address().await;
     watchdog::disarm();

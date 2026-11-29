@@ -22,7 +22,10 @@ aligned = "0.4.3"
 
 # The WiFi programs: the cyw43 driver, embassy's task macro and timers, a
 # cell for the driver's static state, and log for cyw43's messages.
-cyw43 = { version = "0.7.0", features = ["log"], optional = true }
+cyw43 = { version = "0.7.0", features = ["log", "host-auth"], optional = true }
+# Software HMAC-SHA1 and AES for the WPA2 handshake that cyw43 runs here (the
+# Pi has no crypto hardware).
+embassy-crypto-rustcrypto = { version = "0.1.0", features = ["embassy-crypto-hmac-sha1", "embassy-crypto-aes128-ecb"], optional = true }
 embassy-executor = { version = "0.10.0", optional = true }
 embassy-time = { version = "0.5.1", optional = true }
 log = { version = "0.4", optional = true }
@@ -50,6 +53,7 @@ wifi = [
   "dep:log",
   "dep:static_cell",
   "dep:embassy-net",
+  "dep:embassy-crypto-rustcrypto",
 ]
 
 [[bin]]

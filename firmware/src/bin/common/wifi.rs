@@ -9,6 +9,9 @@ use embassy_time::Timer;
 use embedded_hal::{delay::DelayNs, digital::OutputPin};
 use rpi_hal::{gpio, mini_uart::MiniUart, sdhci::Sdhci, timer};
 use static_cell::StaticCell;
+// Registers software HMAC-SHA1 and AES with embassy-crypto, for cyw43's
+// host-side WPA2 handshake.
+use embassy_crypto_rustcrypto as _;
 
 const WL_ON: u8 = 41;
 const WIFI_LPO_CLK: u8 = 43;
