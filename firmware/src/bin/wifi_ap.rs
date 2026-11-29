@@ -43,32 +43,17 @@ const LEASES: (Ipv4Addr, Ipv4Addr) = (Ipv4Addr::new(10, 0, 0, 2), Ipv4Addr::new(
 /// The relay's port.
 const RELAY_PORT: u16 = 5288;
 /// Packet buffers shared by the WiFi driver and the IP stack
-/// (`AA_PACKET_BUFFERS` at build time): twice the driver's queue, which
-/// measured 28 Mbit/s with 118 drops in 5 minutes. With no more than the
-/// queue, the link stalled within seconds.
-const PACKET_BUFFERS: usize = parse_usize(option_env!("AA_PACKET_BUFFERS"), 2 * wifi::QUEUE);
+/// (`AA_PACKET_BUFFERS` at build time): twice the driver's queue. With no
+/// more than the queue, the link stalled within seconds.
+const PACKET_BUFFERS: usize = wifi::parse_usize(option_env!("AA_PACKET_BUFFERS"), 2 * wifi::QUEUE);
 const _: () = assert!(
     PACKET_BUFFERS > wifi::QUEUE,
     "the packet pool must outnumber cyw43's queue, or the queue can starve the stack"
 );
-
-/// A decimal number from a build-time setting, or `default` when unset or
-/// empty.
-const fn parse_usize(s: Option<&str>, default: usize) -> usize {
-    let Some(s) = s else { return default };
-    if s.is_empty() {
-        return default;
-    }
-    let bytes = s.as_bytes();
-    let mut i = 0;
-    let mut n = 0;
-    while i < bytes.len() {
-        assert!(bytes[i].is_ascii_digit(), "not a number");
-        n = n * 10 + (bytes[i] - b'0') as usize;
-        i += 1;
-    }
-    n
-}
+/// The relay socket's receive buffer, which is the TCP window the phone
+/// sees (`AA_TCP_RX_KIB` at build time, in KiB). An Android tablet sent
+/// 16.4 Mbit/s with 16 KiB, 24.6 with 32 and 30 with 64.
+const TCP_RX: usize = wifi::parse_usize(option_env!("AA_TCP_RX_KIB"), 64) * 1024;
 
 static STORAGE: StaticCell<StackStorage> = StaticCell::new();
 static POOL: ConstStaticCell<
@@ -208,7 +193,7 @@ async fn bus_stats() -> ! {
 /// reporting the rate once a second and the totals when the sender closes.
 #[embassy_executor::task]
 async fn relay_sink(stack: Stack<'static>) -> ! {
-    static RX: ConstStaticCell<[u8; 32 * 1024]> = ConstStaticCell::new([0; 32 * 1024]);
+    static RX: ConstStaticCell<[u8; TCP_RX]> = ConstStaticCell::new([0; TCP_RX]);
     static TX: ConstStaticCell<[u8; 1024]> = ConstStaticCell::new([0; 1024]);
     let (rx, tx) = (RX.take(), TX.take());
     let mut uart = MiniUart::steal();
