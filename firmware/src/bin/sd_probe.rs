@@ -329,6 +329,35 @@ fn write_tests(
         }
         report(uart, "raw write", blocks, n, now_us() - t);
     }
+    // Worst-case stall of a small write (card busy included), as a
+    // link-key write would see: many 1- and 2-block writes, spread over the
+    // test file.
+    for n in [1usize, 2] {
+        let (mut max, mut total) = (0, 0);
+        let writes = 200u64;
+        for w in 0..writes {
+            let t = now_us();
+            sd.write(extent.first_block + (w * 7) % (blocks - 2), &buf[..n])?;
+            let us = now_us() - t;
+            max = max.max(us);
+            total += us;
+        }
+        writeln!(
+            uart,
+            "{writes} {n}-block writes: longest {max} us, average {} us",
+            total / writes
+        )
+        .ok();
+    }
+    let mut b = 0;
+    while b < blocks {
+        for (i, block) in buf[..128].iter_mut().enumerate() {
+            block.fill(((b as usize + i) as u8).wrapping_add(128));
+        }
+        sd.write(extent.first_block + b, &buf[..128])?;
+        b += 128;
+    }
+
     // Check what the last pass wrote.
     let mut b = 0;
     while b < blocks {
