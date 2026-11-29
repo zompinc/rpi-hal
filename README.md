@@ -82,7 +82,7 @@ On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the c
 - **A packet pool larger than that queue** (64 buffers). With no more than the queue, it can take every buffer and leave the IP stack none to send ACKs with; the link stalls within seconds. A compile-time check enforces this.
 - **An authoritative DHCP server.** A client that rejoins after the dongle restarted asks to keep its old address; a server that stays silent, as RFC 2131 lets a non-authoritative one, makes Windows drop that address after about 20 s, and every connection with it.
 
-Bring-up of the access point has hung now and then, too rarely to catch since diagnostics went in; a hardware watchdog armed for 15 s resets the board if it does.
+- **Clearing the chip's interrupt status before reading its frames, not after** (embassy-rs/embassy#7681). Clearing after also cleared the indication of a frame that arrived meanwhile, which then sat unread: bring-up of the access point hung in 10 of 30 boots, waiting for an ioctl reply. A hardware watchdog armed for 15 s around bring-up still resets the board if it ever hangs.
 
 Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (on the fork for now): `wifi_ap` derives the PMK once at start-up (33 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth`. Measured the same way on WPA2: 26.9 Mbit/s on average over 5 minutes, no second below 13.3 Mbit/s.
 
