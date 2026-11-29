@@ -5,6 +5,7 @@
 
 #![no_std]
 
+pub mod bluetooth;
 #[cfg(feature = "embassy")]
 pub mod embassy;
 pub mod gpio;
