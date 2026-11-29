@@ -111,10 +111,17 @@ async fn app(spawner: Spawner) {
         // 4-way handshake runs here. The PMK takes 8192 SHA-1 rounds: derive
         // it once.
         let pmk = cyw43::wpa2_pmk(PASSWORD, SSID);
-        writeln!(uart, "PMK derived in {} ms", (timer::now_us() - start) / 1000).ok();
+        writeln!(
+            uart,
+            "PMK derived in {} ms",
+            (timer::now_us() - start) / 1000
+        )
+        .ok();
         let mut seed = [0u8; 32];
         Rng::new().fill_bytes(&mut seed);
-        control.start_ap_wpa2_host_auth(SSID, &pmk, seed, CHANNEL).await;
+        control
+            .start_ap_wpa2_host_auth(SSID, &pmk, seed, CHANNEL)
+            .await;
     }
     let bssid = control.address().await;
     watchdog::disarm();
