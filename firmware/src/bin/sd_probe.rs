@@ -7,6 +7,12 @@
 //! directory has a file named `SDWRITE.OK` (create it on a PC, on a spare
 //! card): the record store several times, a 1 MiB `SDTEST.BIN` through
 //! `embedded-sdmmc`, and that file's blocks again in place, timing each.
+//!
+//! Built with `SD_TRYBOOT=1` (same `SDWRITE.OK` check), it instead writes
+//! `tryboot.txt` (`config.txt` plus `cmdline=trycmd.txt`) and `trycmd.txt`
+//! (`tryboot`), sets the firmware's tryboot flag and resets: `boot_probe`
+//! then shows whether the firmware read `tryboot.txt`.
+//!
 //! Ends with `PASS` or `FAIL: <why>`.
 
 #![no_std]
@@ -209,13 +215,15 @@ fn probe(uart: &mut MiniUart) -> Result<(), Fail> {
     let (device, _) = fs.free();
     let sd = device.into_inner();
 
-    if option_env!("SD_WRITE").is_none() {
+    let tryboot = option_env!("SD_TRYBOOT").is_some();
+    if option_env!("SD_WRITE").is_none() && !tryboot {
         return Ok(());
     }
     if !write_ok {
-        return Err(fail(
-            "SD_WRITE: no SDWRITE.OK on this card, so nothing written",
-        ));
+        return Err(fail("no SDWRITE.OK on this card, so nothing written"));
+    }
+    if tryboot {
+        return set_up_tryboot(uart, sd);
     }
     write_tests(uart, sd, &mut store, buf)
 }
@@ -335,6 +343,50 @@ fn write_tests(
     }
     writeln!(uart, "raw write read back: 1 MiB intact").ok();
     Ok(())
+}
+
+/// Writes `tryboot.txt` and `trycmd.txt`, sets the tryboot flag and
+/// resets.
+fn set_up_tryboot(uart: &mut MiniUart, sd: Sd) -> Result<(), Fail> {
+    let fs = VolumeManager::new(SdBlockDevice::new(sd), FixedTime);
+    {
+        let volume = fs.open_volume(VolumeIdx(0))?;
+        let root = volume.open_root_dir()?;
+        let mut config = [0u8; 2048];
+        let file = root.open_file_in_dir("CONFIG.TXT", Mode::ReadOnly)?;
+        let mut n = 0;
+        while n < config.len() {
+            let read = file.read(&mut config[n..])?;
+            if read == 0 {
+                break;
+            }
+            n += read;
+        }
+        file.close()?;
+        let file = root.open_file_in_dir("TRYBOOT.TXT", Mode::ReadWriteCreateOrTruncate)?;
+        file.write(&config[..n])?;
+        file.write(
+            b"
+# Written by sd_probe: a marker the booted program can read.
+cmdline=trycmd.txt
+",
+        )?;
+        file.close()?;
+        let file = root.open_file_in_dir("TRYCMD.TXT", Mode::ReadWriteCreateOrTruncate)?;
+        file.write(
+            b"tryboot
+",
+        )?;
+        file.close()?;
+        root.close()?;
+        volume.close()?;
+    }
+    writeln!(uart, "wrote tryboot.txt and trycmd.txt").ok();
+    rpi_hal::mailbox::set_reboot_flags(1).map_err(|_| fail("set reboot flags failed"))?;
+    writeln!(uart, "tryboot flag set; resetting").ok();
+    let until = now_us() + 50_000;
+    while now_us() < until {}
+    rpi_hal::watchdog::reset();
 }
 
 #[panic_handler]
