@@ -185,3 +185,84 @@ pub fn set_power(device: Device, on: bool) -> Result<bool, Error> {
     }
     Ok(state & POWER_ON != 0)
 }
+
+const TAG_GET_REBOOT_FLAGS: u32 = 0x0003_0064;
+const TAG_SET_REBOOT_FLAGS: u32 = 0x0003_8064;
+const TAG_GET_COMMAND_LINE: u32 = 0x0005_0001;
+/// The response bit in a tag's request/response word.
+const TAG_RESPONSE: u32 = 1 << 31;
+
+/// A one-word property: sends `value` with `tag` and returns the word the
+/// firmware wrote back.
+fn property_word(tag: u32, value: u32) -> Result<u32, Error> {
+    let mut msg = Message([
+        7 * 4, // buffer size in bytes
+        REQUEST,
+        tag,
+        4, // value buffer size
+        0, // request
+        value,
+        0, // end tag
+    ]);
+    call(&mut msg)?;
+    // SAFETY: the reply was written in place by the firmware.
+    #[allow(unsafe_code)]
+    let (code, value) = unsafe {
+        let p = msg.0.as_ptr();
+        (p.add(4).read_volatile(), p.add(5).read_volatile())
+    };
+    if code & TAG_RESPONSE == 0 {
+        return Err(Error);
+    }
+    Ok(value)
+}
+
+/// The reboot flags the firmware holds for the next boot (bit 0: tryboot).
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer or does not know the tag.
+pub fn reboot_flags() -> Result<u32, Error> {
+    property_word(TAG_GET_REBOOT_FLAGS, 0)
+}
+
+/// Sets the reboot flags for the next boot (bit 0: tryboot), which a
+/// [`crate::watchdog::reset`] then boots with.
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer or does not know the tag.
+pub fn set_reboot_flags(flags: u32) -> Result<(), Error> {
+    property_word(TAG_SET_REBOOT_FLAGS, flags).map(|_| ())
+}
+
+/// The kernel command line the firmware read (`cmdline.txt`, or the file
+/// `config.txt`'s `cmdline=` names), copied into `buf`; returns its length.
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer.
+pub fn command_line(buf: &mut [u8]) -> Result<usize, Error> {
+    const WORDS: usize = 64;
+    let mut msg = Message([0u32; 6 + WORDS]);
+    msg.0[0] = u32::try_from((6 + WORDS) * 4).map_err(|_| Error)?;
+    msg.0[1] = REQUEST;
+    msg.0[2] = TAG_GET_COMMAND_LINE;
+    msg.0[3] = u32::try_from(WORDS * 4).map_err(|_| Error)?;
+    call(&mut msg)?;
+    let code = msg.0[4];
+    if code & TAG_RESPONSE == 0 {
+        return Err(Error);
+    }
+    let len = ((code & !TAG_RESPONSE) as usize).min(WORDS * 4);
+    let bytes = msg.0[5..5 + WORDS].iter().flat_map(|w| w.to_le_bytes());
+    let mut n = 0;
+    for (dst, b) in buf.iter_mut().zip(bytes.take(len)) {
+        if b == 0 {
+            break;
+        }
+        *dst = b;
+        n += 1;
+    }
+    Ok(n)
+}

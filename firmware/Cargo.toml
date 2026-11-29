@@ -52,6 +52,9 @@ embassy-usb = { version = "0.6.0", features = ["log"], optional = true }
 embassy-usb-synopsys-otg = { version = "0.4.0", features = ["log"], optional = true }
 critical-section = { version = "1.2.0", optional = true }
 
+# sd_probe's FAT file access.
+embedded-sdmmc = { version = "0.9", default-features = false, optional = true }
+
 [build-dependencies]
 # Version from git, as Nerdbank.GitVersioning does for .NET. In beta, so
 # pinned exactly.
@@ -97,6 +100,8 @@ usb = [
   "dep:log",
   "dep:critical-section",
 ]
+# The SD card programs, with FAT file access.
+fat = ["rpi-hal/fat", "dep:embedded-sdmmc"]
 
 [[bin]]
 name = "usb_serial"
@@ -124,3 +129,10 @@ required-features = ["wifi"]
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "sd_probe"
+required-features = ["fat"]
+
+[[bin]]
+name = "boot_probe"

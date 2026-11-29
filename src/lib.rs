@@ -19,6 +19,8 @@ pub mod rng;
 #[cfg(feature = "rt")]
 pub mod rt;
 pub mod sdhci;
+pub mod sdhost;
+pub mod sdstore;
 pub mod timer;
 #[cfg(feature = "usb")]
 pub mod usb;

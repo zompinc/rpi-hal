@@ -35,6 +35,8 @@ embassy-time = { version = "0.5.1", optional = true }
 # implements.
 embassy-usb-synopsys-otg = { version = "0.4.0", optional = true }
 embassy-usb-driver = { version = "0.3.0", optional = true }
+# FAT file access on the SD card (`fat` feature).
+embedded-sdmmc = { version = "0.9", optional = true, default-features = false }
 
 [features]
 default = ["rt"]
@@ -58,6 +60,8 @@ wifi = ["embassy", "dep:cyw43", "dep:embassy-time"]
 # The USB controller as a device for `embassy-usb` (`rpi_hal::usb`). The
 # driver comes from embassy's main branch, so the same [patch] note applies.
 usb = ["embassy", "dep:embassy-usb-synopsys-otg", "dep:embassy-usb-driver"]
+# FAT file access on the SD card through `embedded-sdmmc` (`rpi_hal::sdhost::SdBlockDevice`).
+fat = ["dep:embedded-sdmmc"]
 
 [lints]
 workspace = true
