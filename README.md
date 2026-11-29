@@ -14,7 +14,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
 | embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
 | WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 30-35 Mbit/s (`wifi_ap`)                   |
-| PL011 UART for the Bluetooth HCI         | Brings up and patches the Bluetooth controller at 3 Mbaud (`bt_probe`)                 |
+| PL011 UART for the Bluetooth HCI         | bt-classic on the patched controller: discoverable, pairs (`bt_discoverable`)          |
 | DWC2 USB device                          | Planned                                                                                |
 
 Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on.
@@ -88,14 +88,17 @@ Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `w
 
 ## Bluetooth
 
-The Bluetooth controller in the same chip talks HCI over H4 on the PL011 (`rpi_hal::pl011`): GPIO 32 and 33 with RTS/CTS on 30 and 31, power on GPIO 42, and the 32 kHz sleep clock the WiFi side also uses. `pl011::Pl011` implements `embedded-io` and `embedded-io-async`, which is what [bt-classic](https://github.com/zompinc/bt-classic)'s HCI transport takes.
+The Bluetooth controller in the same chip talks HCI over H4 on the PL011 (`rpi_hal::pl011`): GPIO 32 and 33 with RTS/CTS on 30 and 31, power on GPIO 42, and the 32 kHz sleep clock the WiFi side also uses. `pl011::Pl011` implements `embedded-io` and `embedded-io-async`, and splits into receive and transmit halves for `bt-hci-serial`'s H4 transport, which is what [bt-classic](https://github.com/zompinc/bt-classic) runs on.
 
 ```sh
 scripts/fetch-bt-firmware.sh    # Broadcom's patch into artifacts/bt/
 cargo run --release --features rpi-hal-firmware/bt --bin bt_probe -- --until "PASS|FAIL"
+cargo run --release --features rpi-hal-firmware/bt --bin bt_discoverable -- --until "ready at"
 ```
 
 `bt_probe` brings the controller up as Linux's `btbcm` does: it powers it on, resets it, switches both ends to 3 Mbaud with Broadcom's `0xFC18` command, downloads the patch (`BCM43430B0.hcd`, 174 commands in 472 ms; 4.3 s at the initial 115200), resets it again and prints its version, name and address. The patched controller is ready 639 ms after power-on.
+
+`bt_discoverable` does the same, then runs bt-classic over the UART: discoverable and connectable as `rpi-hal`, with wireless Android Auto's SDP record on RFCOMM channel 8, whose data it echoes. The stack is ready 0.8 s after the program starts. An Android 16 tablet found it, paired with Secure Simple Pairing (P-256, Just Works), encrypted the link and read the SDP records. Link keys stay in RAM, so a reset forgets bonds.
 
 ## Boot from the SD card
 
