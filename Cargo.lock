@@ -273,7 +273,7 @@ dependencies = [
 [[package]]
 name = "cyw43"
 version = "0.7.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "aligned",
  "embassy-crypto",
@@ -316,7 +316,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 [[package]]
 name = "embassy-crypto"
 version = "0.1.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "unitrait",
 ]
@@ -324,7 +324,7 @@ dependencies = [
 [[package]]
 name = "embassy-crypto-rustcrypto"
 version = "0.1.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "aes",
  "cipher",
@@ -337,7 +337,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor"
 version = "0.10.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "cordyceps",
  "critical-section",
@@ -350,7 +350,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor-macros"
 version = "0.8.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -360,7 +360,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor-timer-queue"
 version = "0.1.1"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "unitrait",
 ]
@@ -368,17 +368,17 @@ dependencies = [
 [[package]]
 name = "embassy-futures"
 version = "0.1.2"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 
 [[package]]
 name = "embassy-hal-internal"
 version = "0.5.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 
 [[package]]
 name = "embassy-net"
 version = "0.9.1"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "document-features",
  "embassy-sync",
@@ -393,7 +393,7 @@ dependencies = [
 [[package]]
 name = "embassy-net-driver-channel"
 version = "0.4.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "embassy-sync",
  "xarxa-driver",
@@ -402,19 +402,20 @@ dependencies = [
 [[package]]
 name = "embassy-sync"
 version = "0.8.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "critical-section",
  "embedded-io-async",
  "futures-core",
  "futures-sink",
  "heapless 0.9.4",
+ "mutex-traits",
 ]
 
 [[package]]
 name = "embassy-time"
 version = "0.5.1"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "critical-section",
  "document-features",
@@ -428,7 +429,7 @@ dependencies = [
 [[package]]
 name = "embassy-time-driver"
 version = "0.2.2"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "document-features",
 ]
@@ -436,7 +437,7 @@ dependencies = [
 [[package]]
 name = "embassy-time-queue-utils"
 version = "0.3.2"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "embassy-executor-timer-queue",
  "heapless 0.9.4",
@@ -445,7 +446,7 @@ dependencies = [
 [[package]]
 name = "embassy-usb"
 version = "0.6.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
  "aligned",
  "bitflags",
@@ -454,7 +455,6 @@ dependencies = [
  "embassy-sync",
  "embassy-time",
  "embassy-usb-driver",
- "embedded-io-async",
  "heapless 0.9.4",
  "log",
  "portable-atomic",
@@ -463,13 +463,14 @@ dependencies = [
 [[package]]
 name = "embassy-usb-driver"
 version = "0.3.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 
 [[package]]
 name = "embassy-usb-synopsys-otg"
 version = "0.4.0"
-source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+source = "git+https://github.com/embassy-rs/embassy?rev=97eb4cad9ed36d1f66d243c3ff2519ac68504893#97eb4cad9ed36d1f66d243c3ff2519ac68504893"
 dependencies = [
+ "critical-section",
  "document-features",
  "embassy-hal-internal",
  "embassy-sync",
@@ -821,6 +822,12 @@ name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
+name = "mutex-traits"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3929f2b5633d29cf7b6624992e5f3c1e9334f1193423e12d17be4faf678cde3f"
 
 [[package]]
 name = "nb"
@@ -1459,7 +1466,7 @@ dependencies = [
 [[package]]
 name = "xarxa"
 version = "0.1.0"
-source = "git+https://github.com/virzak/xarxa?rev=ff5769fb1b03318aa3f7659faedb287fce776c7d#ff5769fb1b03318aa3f7659faedb287fce776c7d"
+source = "git+https://github.com/virzak/xarxa?rev=e7fa6476b4878c8f9e997246246f3ea3158a9771#e7fa6476b4878c8f9e997246246f3ea3158a9771"
 dependencies = [
  "bitflags",
  "byteorder",
@@ -1473,7 +1480,7 @@ dependencies = [
 [[package]]
 name = "xarxa-driver"
 version = "0.1.0"
-source = "git+https://github.com/virzak/xarxa?rev=ff5769fb1b03318aa3f7659faedb287fce776c7d#ff5769fb1b03318aa3f7659faedb287fce776c7d"
+source = "git+https://github.com/virzak/xarxa?rev=e7fa6476b4878c8f9e997246246f3ea3158a9771#e7fa6476b4878c8f9e997246246f3ea3158a9771"
 dependencies = [
  "document-features",
 ]

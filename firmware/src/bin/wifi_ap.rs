@@ -133,10 +133,6 @@ async fn app(spawner: Spawner) {
     // network has no internet, and the phone reaches the dongle directly.
     let mut dhcp = DhcpServerConfig::new(LEASES.0, LEASES.1);
     dhcp.lease_duration = Duration::from_secs(12 * 3600);
-    // The only server on its network: a phone that rejoins after the dongle
-    // restarted asks to keep its address (INIT-REBOOT), and must get an
-    // answer, or it drops the address after about 20 s and the relay with it.
-    dhcp.authoritative = true;
     iface
         .set_dhcpv4_server(Some(dhcp))
         .expect("start the DHCP server");

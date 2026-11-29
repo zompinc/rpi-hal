@@ -69,7 +69,7 @@ A program can only be reset from the host if its main loop calls `MiniUart::poll
 
 ## WiFi
 
-The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the WiFi programs (the firmware's `wifi` feature) need changes not released yet: BCM43430 support and configurable queue lengths in `cyw43` (embassy-rs/embassy#7673, #7676), and an authoritative DHCP server in xarxa and `embassy-net`. `Cargo.toml`'s `[patch]` pins all of them to commits on forks, so a plain build works:
+The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the WiFi programs (the firmware's `wifi` feature) need changes not released yet: BCM43430 support and configurable queue lengths in `cyw43` (embassy-rs/embassy#7673, #7676), and a DHCP server that answers clients it has no record of (embassy-rs/xarxa#53). All of them are merged upstream; `Cargo.toml`'s `[patch]` pins embassy's and xarxa's main branches to those commits, so a plain build works:
 
 ```sh
 scripts/fetch-wifi-firmware.sh    # firmware, CLM and NVRAM into artifacts/wifi/
@@ -86,7 +86,7 @@ On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the c
 - **An authoritative DHCP server.** A client that rejoins after the dongle restarted asks to keep its old address; a server that stays silent, as RFC 2131 lets a non-authoritative one, makes Windows drop that address after about 20 s, and every connection with it.
 - **Clearing the chip's interrupt status before reading its frames, not after** (embassy-rs/embassy#7681). Clearing after also cleared the indication of a frame that arrived meanwhile, which then sat unread: bring-up of the access point hung in 10 of 30 boots, waiting for an ioctl reply. A hardware watchdog armed for 15 s around bring-up still resets the board if it ever hangs.
 
-Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (on the fork for now): `wifi_ap` derives the PMK once at start-up (36 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth` (embassy-rs/embassy#7679). CCMP costs nothing measurable: the open network ran at the same rate.
+Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (merged in embassy-rs/embassy#7679, not released yet): `wifi_ap` derives the PMK once at start-up (36 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth`. CCMP costs nothing measurable: the open network ran at the same rate.
 
 ## Bluetooth
 
