@@ -76,9 +76,10 @@ fn main() -> ! {
 #[embassy_executor::task]
 async fn app(spawner: Spawner) {
     let mut uart = MiniUart::steal();
-    // Bring-up has hung now and then (open issue): if the access point is not
-    // up in 15 s, the hardware watchdog resets the board to try again. It
-    // works even if the hang stops timers.
+    // Bring-up used to hang in a third of boots (cyw43 lost an ioctl reply's
+    // interrupt; fixed by embassy-rs/embassy#7681). If the access point is
+    // ever not up in 15 s, the hardware watchdog resets the board to try
+    // again; it works even if a hang stops timers.
     watchdog::arm(15_000);
     let (mut control, device) = match wifi::start(spawner).await {
         Ok(up) => up,
