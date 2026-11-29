@@ -14,7 +14,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
 | embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
 | WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 30-35 Mbit/s (`wifi_ap`)                   |
-| PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic)                       |
+| PL011 UART for the Bluetooth HCI         | Brings up and patches the Bluetooth controller at 3 Mbaud (`bt_probe`)                 |
 | DWC2 USB device                          | Planned                                                                                |
 
 Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on.
@@ -85,6 +85,17 @@ On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the c
 - **Clearing the chip's interrupt status before reading its frames, not after** (embassy-rs/embassy#7681). Clearing after also cleared the indication of a frame that arrived meanwhile, which then sat unread: bring-up of the access point hung in 10 of 30 boots, waiting for an ioctl reply. A hardware watchdog armed for 15 s around bring-up still resets the board if it ever hangs.
 
 Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (on the fork for now): `wifi_ap` derives the PMK once at start-up (36 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth` (embassy-rs/embassy#7679). CCMP costs nothing measurable: the open network ran at the same rate.
+
+## Bluetooth
+
+The Bluetooth controller in the same chip talks HCI over H4 on the PL011 (`rpi_hal::pl011`): GPIO 32 and 33 with RTS/CTS on 30 and 31, power on GPIO 42, and the 32 kHz sleep clock the WiFi side also uses. `pl011::Pl011` implements `embedded-io` and `embedded-io-async`, which is what [bt-classic](https://github.com/zompinc/bt-classic)'s HCI transport takes.
+
+```sh
+scripts/fetch-bt-firmware.sh    # Broadcom's patch into artifacts/bt/
+cargo run --release --features rpi-hal-firmware/bt --bin bt_probe -- --until "PASS|FAIL"
+```
+
+`bt_probe` brings the controller up as Linux's `btbcm` does: it powers it on, resets it, switches both ends to 3 Mbaud with Broadcom's `0xFC18` command, downloads the patch (`BCM43430B0.hcd`, 174 commands in 472 ms; 4.3 s at the initial 115200), resets it again and prints its version, name and address. The patched controller is ready 639 ms after power-on.
 
 ## Boot from the SD card
 
