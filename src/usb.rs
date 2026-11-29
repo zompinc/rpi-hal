@@ -51,6 +51,20 @@ pub const fn new_state() -> State {
     State::new(embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex::new())
 }
 
+/// The bus speed the controller offers the host.
+///
+/// Set `embassy_usb::Config::max_speed` to match: without
+/// `UsbDeviceSpeed::High`, embassy-usb writes full-speed descriptors, which
+/// a host rejects from a high-speed device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Speed {
+    /// 480 Mbit/s. It needs a good cable: on poor ones, packets fail under
+    /// load or enumeration does not finish.
+    High,
+    /// 12 Mbit/s, which works on almost any cable.
+    Full,
+}
+
 /// The controller wouldn't come up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -93,9 +107,9 @@ fn regs() -> Otg {
 }
 
 /// Powers the controller on, resets it into device mode and returns
-/// embassy's driver for it, using `state` (shared with its interrupt handler)
-/// and `ep_out_buffer` for received OUT packets, which must hold every OUT
-/// endpoint's largest packet.
+/// embassy's driver for it, at `speed`, using `state` (shared with its
+/// interrupt handler) and `ep_out_buffer` for received OUT packets, which
+/// must hold every OUT endpoint's largest packet.
 ///
 /// # Errors
 ///
@@ -103,6 +117,7 @@ fn regs() -> Otg {
 pub fn driver<'d>(
     state: &'static State,
     ep_out_buffer: &'d mut [u8],
+    speed: Speed,
     config: Config,
 ) -> Result<Driver<'d>, Error> {
     if !mailbox::set_power(mailbox::Device::Usb, true).map_err(|_| Error::Power)? {
@@ -138,7 +153,11 @@ pub fn driver<'d>(
         state: state.as_state(),
         fifo_depth_words: FIFO_DEPTH_WORDS,
         extra_rx_fifo_words: EXTRA_RX_FIFO_WORDS,
-        phy_type: PhyType::InternalHighSpeed,
+        phy_type: match speed {
+            Speed::High => PhyType::InternalHighSpeed,
+            // embassy's name for full speed on a high-speed PHY.
+            Speed::Full => PhyType::ExternalFullSpeed,
+        },
         tx_fifo_count: TX_FIFOS,
         calculate_trdt_fn: |_| TURNAROUND,
     };

@@ -456,6 +456,7 @@ dependencies = [
  "embassy-usb-driver",
  "embedded-io-async",
  "heapless",
+ "log",
  "portable-atomic",
 ]
 
@@ -473,6 +474,7 @@ dependencies = [
  "embassy-hal-internal",
  "embassy-sync",
  "embassy-usb-driver",
+ "log",
  "portable-atomic",
 ]
 
@@ -949,6 +951,7 @@ dependencies = [
  "bt-classic",
  "bt-hci",
  "bt-hci-serial",
+ "critical-section",
  "cyw43",
  "embassy-crypto-rustcrypto",
  "embassy-executor",
@@ -957,6 +960,7 @@ dependencies = [
  "embassy-sync",
  "embassy-time",
  "embassy-usb",
+ "embassy-usb-synopsys-otg",
  "embedded-hal 1.0.0",
  "log",
  "nerdbank-gitversioning",

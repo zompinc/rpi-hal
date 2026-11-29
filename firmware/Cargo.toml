@@ -46,8 +46,11 @@ embassy-futures = { version = "0.1", optional = true }
 embassy-sync = { version = "0.8", optional = true }
 
 # The USB device programs: embassy's USB device stack (with its CDC-ACM
-# serial class).
-embassy-usb = { version = "0.6.0", optional = true }
+# serial class), its records and those of the controller's driver through
+# log, and critical-section for the buffer those records wait in.
+embassy-usb = { version = "0.6.0", features = ["log"], optional = true }
+embassy-usb-synopsys-otg = { version = "0.4.0", features = ["log"], optional = true }
+critical-section = { version = "1.2.0", optional = true }
 
 [build-dependencies]
 # Version from git, as Nerdbank.GitVersioning does for .NET. In beta, so
@@ -90,6 +93,9 @@ usb = [
   "dep:embassy-futures",
   "dep:embassy-time",
   "dep:embassy-usb",
+  "dep:embassy-usb-synopsys-otg",
+  "dep:log",
+  "dep:critical-section",
 ]
 
 [[bin]]
