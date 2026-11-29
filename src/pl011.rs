@@ -218,8 +218,85 @@ fn tx_done() -> bool {
     mmio::read(FR) & (FR_TXFE | FR_BUSY) == FR_TXFE
 }
 
-// The async reads and writes poll the FIFOs and yield to the executor between
-// polls (there is no interrupt handling yet), as the SDHCI driver does.
+// The async reads and writes wait for the UART's interrupt when its FIFO is
+// empty or full (with the `embassy` feature, which brings the executor that
+// sets interrupts up), and otherwise poll it, yielding between polls.
+
+/// Waits for the receive FIFO to have data, or the transmit FIFO room.
+#[cfg(feature = "embassy")]
+mod wait {
+    use core::sync::atomic::{AtomicBool, Ordering};
+    use core::task::Context;
+
+    use embassy_sync::waitqueue::AtomicWaker;
+
+    use super::{BASE, IMSC, mmio};
+    use crate::irq::{self, Interrupt};
+
+    const MIS: usize = BASE + 0x40;
+    /// Receive: the FIFO reached its fill level.
+    const IM_RX: u32 = 1 << 4;
+    /// Transmit: the FIFO drained to its fill level.
+    const IM_TX: u32 = 1 << 5;
+    /// Receive timeout: data waits below the fill level, and the line has
+    /// been idle for 32 bit times.
+    const IM_RT: u32 = 1 << 6;
+
+    static RX: AtomicWaker = AtomicWaker::new();
+    static TX: AtomicWaker = AtomicWaker::new();
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+
+    /// Masks the interrupts that fired and wakes whoever waits for them.
+    /// Both kinds stay asserted while their FIFO condition holds, so a task
+    /// that unmasks one after data arrived still gets woken.
+    fn on_interrupt() {
+        let mis = mmio::read(MIS);
+        let mut mask = 0;
+        if mis & (IM_RX | IM_RT) != 0 {
+            mask |= IM_RX | IM_RT;
+            RX.wake();
+        }
+        if mis & IM_TX != 0 {
+            mask |= IM_TX;
+            TX.wake();
+        }
+        mmio::write(IMSC, mmio::read(IMSC) & !mask);
+    }
+
+    fn unmask(cx: &Context<'_>, waker: &AtomicWaker, bits: u32) {
+        waker.register(cx.waker());
+        if !INSTALLED.swap(true, Ordering::AcqRel) {
+            irq::set_handler(Interrupt::Pl011, on_interrupt);
+            irq::enable(Interrupt::Pl011);
+        }
+        // The handler changes IMSC too: keep it out while this one does.
+        critical_section::with(|_| mmio::write(IMSC, mmio::read(IMSC) | bits));
+    }
+
+    /// Arranges to be woken when received data is waiting.
+    pub(super) fn rx(cx: &Context<'_>) {
+        unmask(cx, &RX, IM_RX | IM_RT);
+    }
+
+    /// Arranges to be woken when the transmit FIFO has room.
+    pub(super) fn tx(cx: &Context<'_>) {
+        unmask(cx, &TX, IM_TX);
+    }
+}
+
+/// Without an executor's interrupts: ask to be polled again.
+#[cfg(not(feature = "embassy"))]
+mod wait {
+    use core::task::Context;
+
+    pub(super) fn rx(cx: &Context<'_>) {
+        cx.waker().wake_by_ref();
+    }
+
+    pub(super) fn tx(cx: &Context<'_>) {
+        cx.waker().wake_by_ref();
+    }
+}
 
 async fn read_async(buf: &mut [u8]) -> Result<usize, Error> {
     if buf.is_empty() {
@@ -227,8 +304,12 @@ async fn read_async(buf: &mut [u8]) -> Result<usize, Error> {
     }
     poll_fn(|cx| match read_available(buf) {
         Ok(0) => {
-            cx.waker().wake_by_ref();
-            Poll::Pending
+            wait::rx(cx);
+            // Data may have come in before the interrupt was unmasked.
+            match read_available(buf) {
+                Ok(0) => Poll::Pending,
+                result => Poll::Ready(result),
+            }
         }
         result => Poll::Ready(result),
     })
@@ -241,8 +322,11 @@ async fn write_async(buf: &[u8]) -> Result<usize, Error> {
     }
     poll_fn(|cx| match write_available(buf) {
         0 => {
-            cx.waker().wake_by_ref();
-            Poll::Pending
+            wait::tx(cx);
+            match write_available(buf) {
+                0 => Poll::Pending,
+                n => Poll::Ready(Ok(n)),
+            }
         }
         n => Poll::Ready(Ok(n)),
     })

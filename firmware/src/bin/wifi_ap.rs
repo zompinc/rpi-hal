@@ -165,8 +165,12 @@ async fn bus_stats() -> ! {
     use rpi_hal::sdhci::STATS;
     let mut uart = MiniUart::steal();
     let mut last = 0;
+    let mut last_idle = (timer::now_us(), rpi_hal::embassy::idle_stats().1);
     loop {
         Timer::after_secs(1).await;
+        let idle = (timer::now_us(), rpi_hal::embassy::idle_stats().1);
+        let idle_permille = (idle.1 - last_idle.1) * 1000 / (idle.0 - last_idle.0).max(1);
+        last_idle = idle;
         let commands = STATS.commands.load(Ordering::Relaxed);
         let mhz = |c| mailbox::measured_clock_rate(c).map_or(0, |hz| hz / 1_000_000);
         let (scheduled, next_due) = rpi_hal::embassy::timer_stats();
@@ -176,14 +180,16 @@ async fn bus_stats() -> ! {
         writeln!(
             uart,
             "bus: {} cmd/s, {} errors (last irq {:#010x}), {} timeouts, {} rx drops; arm {} MHz, \
-             core {} MHz; timers: {scheduled} scheduled, next in {next_in_ms} ms",
+             core {} MHz; timers: {scheduled} scheduled, next in {next_in_ms} ms; idle {}.{}%",
             commands.wrapping_sub(last),
             STATS.errors.load(Ordering::Relaxed),
             STATS.last_error_irq.load(Ordering::Relaxed),
             STATS.timeouts.load(Ordering::Relaxed),
             wifi::RX_DROPS.load(Ordering::Relaxed),
             mhz(mailbox::Clock::Arm),
-            mhz(mailbox::Clock::Core)
+            mhz(mailbox::Clock::Core),
+            idle_permille / 10,
+            idle_permille % 10
         )
         .ok();
         last = commands;

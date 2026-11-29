@@ -61,6 +61,7 @@ jobs:
           cargo clippy --release -p rpi-hal --lib --features embassy -- -D warnings
           cargo clippy --release -p rpi-hal --lib --features wifi -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins -- -D warnings
+          cargo clippy --release -p rpi-hal-firmware --bins --features embassy -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features wifi -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features bt -- -D warnings
           (cd tools/rpi-run && cargo clippy --all-targets -- -D warnings)
@@ -76,4 +77,4 @@ jobs:
 
       # The boot images: what scripts/build-image.sh turns into kernel8.img.
       - name: Build boot images
-        run: cargo build --release -p rpi-hal-firmware --bins --features wifi,bt
+        run: cargo build --release -p rpi-hal-firmware --bins --features embassy,wifi,bt

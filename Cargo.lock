@@ -888,6 +888,8 @@ dependencies = [
  "critical-section",
  "cyw43",
  "embassy-executor",
+ "embassy-futures",
+ "embassy-sync",
  "embassy-time",
  "embassy-time-driver",
  "embassy-time-queue-utils",
