@@ -96,9 +96,19 @@ cargo run --release --features rpi-hal-firmware/bt --bin bt_probe -- --until "PA
 cargo run --release --features rpi-hal-firmware/bt --bin bt_discoverable -- --until "ready at"
 ```
 
-`bt_probe` brings the controller up as Linux's `btbcm` does: it powers it on, resets it, switches both ends to 3 Mbaud with Broadcom's `0xFC18` command, downloads the patch (`BCM43430B0.hcd`, 174 commands in 472 ms; 4.3 s at the initial 115200), resets it again and prints its version, name and address. The patched controller is ready 639 ms after power-on.
+`bt_probe` brings the controller up as Linux's `btbcm` does, through `rpi_hal::bluetooth::bring_up`: it powers it on, resets it, switches both ends to 3 Mbaud with Broadcom's `0xFC18` command, downloads the patch (`BCM43430B0.hcd`, 174 commands in 472 ms; 4.3 s at the initial 115200), resets it again and prints its version, name and address. The patched controller is ready about 0.62 s after power-on.
 
 `bt_discoverable` does the same, then runs bt-classic over the UART: discoverable and connectable as `rpi-hal`, with wireless Android Auto's SDP record on RFCOMM channel 8, whose data it echoes. The stack is ready 0.8 s after the program starts. An Android 16 tablet found it, paired with Secure Simple Pairing (P-256, Just Works), encrypted the link and read the SDP records. Link keys stay in RAM, so a reset forgets bonds.
+
+## Using it from another crate
+
+The programs in `firmware/` are examples and tests; the board support they share is in the library, for other crates to build on:
+
+- `rpi_hal::bluetooth::bring_up(patch)` powers and patches the Bluetooth controller and returns the PL011 at 3 Mbaud with what the controller reported.
+- `rpi_hal::wifi` (the `wifi` feature): `new` powers the WiFi chip and starts `cyw43`, returning its runner to spawn; `init` then loads the CLM and country.
+- `rpi_hal::embassy::run` (the `embassy` feature) starts the executor; `rpi_hal::entry!` is the program's entry point.
+
+The firmware files are the caller's to include: get them with `scripts/fetch-wifi-firmware.sh` and `scripts/fetch-bt-firmware.sh`. Until embassy releases the `cyw43` changes the `wifi` feature needs, a crate using it has to copy this workspace's `[patch]` sections, since Cargo only applies patches from the top-level workspace.
 
 ## Boot from the SD card
 

@@ -55,7 +55,7 @@ nerdbank-gitversioning = "=3.11.206-beta.g71caefc180"
 # (scripts/fetch-wifi-firmware.sh) and the unreleased cyw43 that the
 # workspace's [patch] pins.
 wifi = [
-  "rpi-hal/embassy",
+  "rpi-hal/wifi",
   "dep:cyw43",
   "dep:embassy-executor",
   "dep:embassy-time",

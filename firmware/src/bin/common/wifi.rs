@@ -1,20 +1,18 @@
-//! WiFi bring-up shared by the WiFi programs: powers the chip, starts
-//! `cyw43` over [`Sdhci`] with the CYW43436 firmware, spawns its runner and
-//! loads the CLM. Also a `log` backend on the console and a panic handler.
+//! WiFi bring-up shared by the WiFi programs: starts `cyw43` through
+//! `rpi_hal::wifi` with the CYW43436 firmware, spawns its runner and loads
+//! the CLM. Also a `log` backend on the console and a panic handler.
 
 use core::fmt::Write;
 use cyw43::{A4, Aligned};
 use embassy_executor::Spawner;
 use embassy_time::Timer;
-use embedded_hal::{delay::DelayNs, digital::OutputPin};
-use rpi_hal::{gpio, mini_uart::MiniUart, sdhci::Sdhci, timer};
+
+use rpi_hal::{mini_uart::MiniUart, timer};
 use static_cell::StaticCell;
 // Registers software HMAC-SHA1 and AES with embassy-crypto, for cyw43's
 // host-side WPA2 handshake.
 use embassy_crypto_rustcrypto as _;
 
-const WL_ON: u8 = 41;
-const WIFI_LPO_CLK: u8 = 43;
 /// The SDIO clock (`AA_SDIO_MHZ` at build time); above 25 MHz the card is
 /// switched to high speed.
 const SDIO_HZ: u32 = match option_env!("AA_SDIO_MHZ") {
@@ -22,7 +20,7 @@ const SDIO_HZ: u32 = match option_env!("AA_SDIO_MHZ") {
         let b = s.as_bytes();
         ((b[0] - b'0') as u32 * 10 + (b[1] - b'0') as u32) * 1_000_000
     }
-    _ => 25_000_000,
+    _ => rpi_hal::wifi::SDIO_HZ,
 };
 
 // From scripts/fetch-wifi-firmware.sh, in the repository's artifacts/.
@@ -39,7 +37,7 @@ static NVRAM: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(concat!(
     "/../artifacts/wifi/nvram.bin"
 )));
 
-type Runner = cyw43::Runner<'static, cyw43::SdioBus<Sdhci>, cyw43::Cyw43430>;
+type Runner = rpi_hal::wifi::Runner<'static>;
 
 /// Packets that can wait between the driver and the IP stack, each way.
 /// cyw43's default of 4 drops most of a busy link's traffic (2 Mbit/s). It
@@ -73,21 +71,10 @@ pub async fn start(
 ) -> Result<(cyw43::Control<'static>, cyw43::NetDriver<'static>), &'static str> {
     static STATE: StaticCell<cyw43::State<QUEUE, QUEUE>> = StaticCell::new();
     let mut uart = MiniUart::steal();
-
-    // The 32 kHz sleep clock on GPCLK2, then a power cycle through WL_ON.
-    gpio::set_pull(WIFI_LPO_CLK, gpio::Pull::None);
-    gpio::set_function(WIFI_LPO_CLK, gpio::Function::Alt0);
-    let mut wl_on = gpio::Output::new(WL_ON);
-    wl_on.set_low().ok();
-    timer::Delay.delay_ms(20);
-    wl_on.set_high().ok();
-    Timer::after_millis(250).await;
-
-    let bus = Sdhci::new().map_err(|_| "no SDHCI base clock")?;
     let state = STATE.init(cyw43::State::new());
 
     let start = timer::now_us();
-    let (net, mut control, runner) = cyw43::new_43430_sdio(state, bus, FIRMWARE, NVRAM, SDIO_HZ)
+    let (net, mut control, runner) = rpi_hal::wifi::new(state, FIRMWARE, NVRAM, SDIO_HZ)
         .await
         .map_err(|_| "cyw43 init failed")?;
     writeln!(
@@ -98,11 +85,7 @@ pub async fn start(
     .ok();
     spawner.spawn(wifi_runner(runner).map_err(|_| "spawn failed")?);
 
-    // Raspberry Pi's CLM for this chip has no worldwide "XX" (its NVRAM says
-    // ccode=ALL), so the default country fails with BCME_BADARG: name one.
-    let mut config = cyw43::Config::default();
-    config.country = cyw43::countries::UNITED_STATES;
-    control.init(CLM, config).await;
+    rpi_hal::wifi::init(&mut control, CLM, cyw43::countries::UNITED_STATES).await;
     let mac = control.address().await;
     writeln!(
         uart,
