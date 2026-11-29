@@ -371,6 +371,11 @@ version = "0.1.2"
 source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 
 [[package]]
+name = "embassy-hal-internal"
+version = "0.5.0"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+
+[[package]]
 name = "embassy-net"
 version = "0.9.1"
 source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
@@ -435,6 +440,40 @@ source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6
 dependencies = [
  "embassy-executor-timer-queue",
  "heapless",
+]
+
+[[package]]
+name = "embassy-usb"
+version = "0.6.0"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+dependencies = [
+ "aligned",
+ "bitflags",
+ "embassy-futures",
+ "embassy-net-driver-channel",
+ "embassy-sync",
+ "embassy-time",
+ "embassy-usb-driver",
+ "embedded-io-async",
+ "heapless",
+ "portable-atomic",
+]
+
+[[package]]
+name = "embassy-usb-driver"
+version = "0.3.0"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+
+[[package]]
+name = "embassy-usb-synopsys-otg"
+version = "0.4.0"
+source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
+dependencies = [
+ "document-features",
+ "embassy-hal-internal",
+ "embassy-sync",
+ "embassy-usb-driver",
+ "portable-atomic",
 ]
 
 [[package]]
@@ -893,6 +932,8 @@ dependencies = [
  "embassy-time",
  "embassy-time-driver",
  "embassy-time-queue-utils",
+ "embassy-usb-driver",
+ "embassy-usb-synopsys-otg",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
  "embedded-io",
@@ -915,6 +956,7 @@ dependencies = [
  "embassy-net",
  "embassy-sync",
  "embassy-time",
+ "embassy-usb",
  "embedded-hal 1.0.0",
  "log",
  "nerdbank-gitversioning",

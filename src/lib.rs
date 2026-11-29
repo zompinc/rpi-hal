@@ -20,6 +20,8 @@ pub mod rng;
 pub mod rt;
 pub mod sdhci;
 pub mod timer;
+#[cfg(feature = "usb")]
+pub mod usb;
 pub mod watchdog;
 #[cfg(feature = "wifi")]
 pub mod wifi;
