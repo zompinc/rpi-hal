@@ -9,6 +9,7 @@ pub mod bluetooth;
 #[cfg(feature = "embassy")]
 pub mod embassy;
 pub mod gpio;
+pub mod irq;
 pub mod mailbox;
 pub mod mini_uart;
 mod mmio;
