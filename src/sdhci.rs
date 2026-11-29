@@ -10,11 +10,7 @@
 
 use crate::{PERIPHERAL_BASE, gpio, mailbox, mmio, timer};
 use aligned::{A4, Aligned};
-use core::{
-    future::poll_fn,
-    sync::atomic::{AtomicU32, Ordering},
-    task::Poll,
-};
+use core::sync::atomic::{AtomicU32, Ordering};
 use sdio::{
     BlockReadCommand, BlockWriteCommand, BusWidth, ByteReadCommand, ByteWriteCommand,
     ControlCommand, MmcBus, MmcError, Response, ResponseLen,
@@ -482,20 +478,33 @@ impl MmcBus for Sdhci {
     async fn wait_for_event(&mut self) -> Result<(), MmcError> {
         // The card pulls DAT1 low to signal an interrupt while the bus idles.
         // Return after `EVENT_POLL_US` regardless, so a missed interrupt costs
-        // the caller (cyw43's runner) a status check rather than a stall. The
-        // controller's card-interrupt status is no use here: it stays set
-        // until the card's source is cleared, so waiting on it never yields.
-        let start = timer::now_us();
-        poll_fn(|cx| {
-            let dat1_low = mmio::read(STATUS) & STATUS_DAT1_LEVEL == 0;
-            if dat1_low || timer::now_us() - start > EVENT_POLL_US {
-                Poll::Ready(Ok(()))
-            } else {
-                cx.waker().wake_by_ref();
-                Poll::Pending
-            }
-        })
-        .await
+        // the caller (cyw43's runner) a status check rather than a stall.
+        #[cfg(feature = "embassy")]
+        {
+            embassy_futures::select::select(
+                card_irq::wait(),
+                embassy_time::Timer::after_micros(EVENT_POLL_US),
+            )
+            .await;
+            Ok(())
+        }
+        // Without an executor's interrupts, poll DAT1 instead. The
+        // controller's card-interrupt status is no use for that: it stays set
+        // until the card's source is cleared, so polling it never yields.
+        #[cfg(not(feature = "embassy"))]
+        {
+            let start = timer::now_us();
+            core::future::poll_fn(|cx| {
+                let dat1_low = mmio::read(STATUS) & STATUS_DAT1_LEVEL == 0;
+                if dat1_low || timer::now_us() - start > EVENT_POLL_US {
+                    core::task::Poll::Ready(Ok(()))
+                } else {
+                    cx.waker().wake_by_ref();
+                    core::task::Poll::Pending
+                }
+            })
+            .await
+        }
     }
 
     fn set_bus(&mut self, width: BusWidth, hz: u32) -> Result<(), MmcError> {
@@ -540,4 +549,71 @@ fn wait_until(timeout_us: u64, mut done: impl FnMut() -> bool) -> Result<(), Mmc
         }
     }
     Ok(())
+}
+
+/// Waits for the card's interrupt (DAT1 low while the bus idles) through the
+/// controller's interrupt line.
+#[cfg(feature = "embassy")]
+mod card_irq {
+    use core::future::poll_fn;
+    use core::sync::atomic::{AtomicBool, Ordering};
+    use core::task::Poll;
+
+    use embassy_sync::waitqueue::AtomicWaker;
+
+    use super::{INTERRUPT, IRPT_EN, IRPT_MASK, STATUS, STATUS_DAT1_LEVEL, mmio};
+    use crate::irq::{self, Interrupt};
+
+    /// The card-interrupt bit in `INTERRUPT`, its status enable (`IRPT_MASK`)
+    /// and its signal enable (`IRPT_EN`).
+    const INT_CARD: u32 = 1 << 8;
+
+    static WAKER: AtomicWaker = AtomicWaker::new();
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+
+    /// The controller latches the card interrupt until its status enable is
+    /// cleared: the SD host controller specification has the driver clear
+    /// it before servicing the card and set it again afterwards. Left
+    /// enabled, the status stays set after the card has let DAT1 go, and the
+    /// interrupt fires forever. So clear both enables, and wake the waiter,
+    /// which sets them again.
+    fn on_interrupt() {
+        if mmio::read(INTERRUPT) & INT_CARD != 0 {
+            mmio::write(IRPT_EN, mmio::read(IRPT_EN) & !INT_CARD);
+            mmio::write(IRPT_MASK, mmio::read(IRPT_MASK) & !INT_CARD);
+            WAKER.wake();
+        }
+    }
+
+    fn dat1_low() -> bool {
+        mmio::read(STATUS) & STATUS_DAT1_LEVEL == 0
+    }
+
+    /// Returns once the card signals an interrupt.
+    pub(super) async fn wait() {
+        poll_fn(|cx| {
+            if dat1_low() {
+                return Poll::Ready(());
+            }
+            WAKER.register(cx.waker());
+            if !INSTALLED.swap(true, Ordering::AcqRel) {
+                irq::set_handler(Interrupt::Arasan, on_interrupt);
+                irq::enable(Interrupt::Arasan);
+            }
+            // Re-arm: status enable first, so the controller samples the card
+            // afresh, then the signal. The handler clears both: keep it out
+            // meanwhile.
+            critical_section::with(|_| {
+                mmio::write(IRPT_MASK, mmio::read(IRPT_MASK) | INT_CARD);
+                mmio::write(IRPT_EN, mmio::read(IRPT_EN) | INT_CARD);
+            });
+            // The card may have signalled before the line was armed.
+            if dat1_low() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        })
+        .await;
+    }
 }
