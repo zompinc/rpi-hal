@@ -27,14 +27,28 @@ fn main() -> ! {
     writeln!(uart, "\nrpi-hal {} usb_serial", env!("FIRMWARE_VERSION")).ok();
     rpi_hal::embassy::run(|spawner: Spawner| {
         spawner.spawn(reset_watch().unwrap());
-        spawner.spawn(interrupts().unwrap());
+        spawner.spawn(heartbeat().unwrap());
         spawner.spawn(app().unwrap());
     });
 }
 
+/// Every 10 s, how much of that time the core spent asleep.
 #[embassy_executor::task]
-async fn interrupts() -> ! {
-    usb::run_interrupts(&USB_STATE).await
+async fn heartbeat() -> ! {
+    let mut last = (rpi_hal::timer::now_us(), rpi_hal::embassy::idle_stats().1);
+    loop {
+        Timer::after_secs(10).await;
+        let now = (rpi_hal::timer::now_us(), rpi_hal::embassy::idle_stats().1);
+        let permille = (now.1 - last.1) * 1000 / (now.0 - last.0).max(1);
+        writeln!(
+            MiniUart::steal(),
+            "idle {}.{}%",
+            permille / 10,
+            permille % 10
+        )
+        .ok();
+        last = now;
+    }
 }
 
 #[embassy_executor::task]

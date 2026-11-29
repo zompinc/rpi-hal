@@ -8,16 +8,19 @@
 //! dedicated transmit FIFOs. VBUS is the board's 5 V, so the session is
 //! always valid.
 //!
-//! There is no interrupt handling yet: [`run_interrupts`] stands in for the
-//! interrupt handler by polling, and must run alongside the USB stack.
+//! The controller's interrupt (`irq::Interrupt::Usb`) runs the driver's
+//! interrupt handler, so the executor sleeps while the bus is quiet. It is
+//! enabled once [`driver`] has powered the controller on: reading its
+//! registers before then can stall the bus.
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicPtr, Ordering};
 
 use embassy_usb_synopsys_otg::otg_v1::Otg;
 use embassy_usb_synopsys_otg::{OtgInstance, PhyType};
 
 pub use embassy_usb_synopsys_otg::Config;
 
+use crate::irq::{self, Interrupt};
 use crate::{PERIPHERAL_BASE, mailbox};
 
 const BASE: usize = PERIPHERAL_BASE + 0x98_0000;
@@ -39,7 +42,7 @@ const TURNAROUND: u8 = 9;
 /// controller by [`driver`].
 pub type Driver<'d> = embassy_usb_synopsys_otg::Driver<'d>;
 
-/// The driver's state, shared with [`run_interrupts`]. Keep it in a static.
+/// The driver's state, shared with its interrupt handler. Keep it in a static.
 pub type State = embassy_usb_synopsys_otg::StateStorage<ENDPOINTS>;
 
 /// A new [`State`], for a static.
@@ -90,7 +93,7 @@ fn regs() -> Otg {
 }
 
 /// Powers the controller on, resets it into device mode and returns
-/// embassy's driver for it, using `state` (shared with [`run_interrupts`])
+/// embassy's driver for it, using `state` (shared with its interrupt handler)
 /// and `ep_out_buffer` for received OUT packets, which must hold every OUT
 /// endpoint's largest packet.
 ///
@@ -98,7 +101,7 @@ fn regs() -> Otg {
 ///
 /// [`Error::Power`] if the firmware would not power the controller on.
 pub fn driver<'d>(
-    state: &'d State,
+    state: &'static State,
     ep_out_buffer: &'d mut [u8],
     config: Config,
 ) -> Result<Driver<'d>, Error> {
@@ -140,31 +143,26 @@ pub fn driver<'d>(
         calculate_trdt_fn: |_| TURNAROUND,
     };
     let driver = Driver::new(ep_out_buffer, instance, config);
-    READY.store(true, Ordering::Release);
+    // The handler needs the state; the controller is now safe to read.
+    STATE.store(core::ptr::from_ref(state).cast_mut(), Ordering::Release);
+    irq::set_handler(Interrupt::Usb, on_interrupt);
+    irq::enable(Interrupt::Usb);
     Ok(driver)
 }
 
-/// Set once [`driver`] has powered the controller on and set it up: until
-/// then its registers must not be read, which can stall the bus.
-static READY: AtomicBool = AtomicBool::new(false);
+/// The state [`driver`] was given, for its interrupt handler.
+static STATE: AtomicPtr<State> = AtomicPtr::new(core::ptr::null_mut());
 
-/// Does what the controller's interrupt handler would: services it whenever
-/// it needs attention. Run it alongside the USB stack, for as long as the
-/// device is in use. It waits for [`driver`] to have set the controller up,
-/// so it can start first.
-pub async fn run_interrupts(state: &'static State) -> ! {
-    while !READY.load(Ordering::Acquire) {
-        embassy_futures::yield_now().await;
+fn on_interrupt() {
+    let state = STATE.load(Ordering::Acquire);
+    if state.is_null() {
+        return;
     }
-    let state = state.as_state();
-    loop {
-        // SAFETY: the driver is written for on_interrupt to run concurrently
-        // with it, from an interrupt; between this task's awaits it is no
-        // less ordered than that.
-        #[allow(unsafe_code)]
-        unsafe {
-            embassy_usb_synopsys_otg::on_interrupt(regs(), &state);
-        }
-        embassy_futures::yield_now().await;
+    // SAFETY: `driver` stores a `&'static State` here before enabling this
+    // interrupt, and the driver is written for `on_interrupt` to run from its
+    // controller's interrupt handler.
+    #[allow(unsafe_code)]
+    unsafe {
+        embassy_usb_synopsys_otg::on_interrupt(regs(), &(*state).as_state());
     }
 }

@@ -57,13 +57,7 @@ embassy = [
 wifi = ["embassy", "dep:cyw43", "dep:embassy-time"]
 # The USB controller as a device for `embassy-usb` (`rpi_hal::usb`). The
 # driver comes from embassy's main branch, so the same [patch] note applies.
-usb = [
-  "embassy",
-  "dep:embassy-usb-synopsys-otg",
-  "dep:embassy-usb-driver",
-  "dep:embassy-sync",
-  "dep:embassy-futures",
-]
+usb = ["embassy", "dep:embassy-usb-synopsys-otg", "dep:embassy-usb-driver"]
 
 [lints]
 workspace = true
