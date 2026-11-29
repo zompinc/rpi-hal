@@ -42,8 +42,13 @@ pub enum Clock {
 pub struct Error;
 
 /// A property message buffer. The mailbox passes its address in the upper
-/// 28 bits, so it must be 16-byte aligned.
-#[repr(C, align(16))]
+/// 28 bits, so it must be 16-byte aligned; it is aligned to a whole 64-byte
+/// cache line, and padded to one, so that nothing else shares its lines. An
+/// interrupt taken while [`call`] waits pushes its registers below the stack
+/// pointer: in a shared line, that would bring the request back into the
+/// cache, dirty, and the clean after the reply would write it over the
+/// firmware's answer.
+#[repr(C, align(64))]
 struct Message<const N: usize>([u32; N]);
 
 /// Sends `msg` to the firmware and waits for the reply in place.
