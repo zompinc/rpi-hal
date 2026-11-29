@@ -36,6 +36,15 @@ static_cell = { version = "2.1.1", optional = true }
 # released one with edge-dhcp, set up the same way.
 embassy-net = { version = "0.9.1", features = ["tcp", "tcp-listener", "ipv4", "medium-ethernet", "dhcpv4-server", "icmp-ping-reply", "log"], optional = true }
 
+# The Bluetooth programs: the bt-classic host stack, bt-hci's controller
+# types and its H4 transport over the PL011, and embassy-sync for the
+# transport's lock and embassy-futures to run tasks side by side.
+bt-classic = { git = "https://github.com/zompinc/bt-classic", rev = "1a5587a2b46e8179559e4efd85d821c4a7ee8160", features = ["log"], optional = true }
+bt-hci = { version = "0.11", default-features = false, optional = true }
+bt-hci-serial = { version = "0.1", optional = true }
+embassy-futures = { version = "0.1", optional = true }
+embassy-sync = { version = "0.8", optional = true }
+
 [build-dependencies]
 # Version from git, as Nerdbank.GitVersioning does for .NET. In beta, so
 # pinned exactly.
@@ -57,10 +66,24 @@ wifi = [
 ]
 # The Bluetooth programs; they need the controller's patch
 # (scripts/fetch-bt-firmware.sh).
-bt = []
+bt = [
+  "rpi-hal/embassy",
+  "dep:bt-classic",
+  "dep:bt-hci",
+  "dep:bt-hci-serial",
+  "dep:embassy-executor",
+  "dep:embassy-futures",
+  "dep:embassy-sync",
+  "dep:embassy-time",
+  "dep:log",
+]
 
 [[bin]]
 name = "bt_probe"
+required-features = ["bt"]
+
+[[bin]]
+name = "bt_discoverable"
 required-features = ["bt"]
 
 [[bin]]

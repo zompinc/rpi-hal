@@ -131,7 +131,7 @@ impl Pl011 {
 
     /// Waits until every queued byte has left the UART.
     pub fn flush(&mut self) {
-        while mmio::read(FR) & (FR_TXFE | FR_BUSY) != FR_TXFE {}
+        while !tx_done() {}
     }
 
     /// A received byte, if there is one.
@@ -140,43 +140,145 @@ impl Pl011 {
     ///
     /// The UART flagged the byte as damaged, or bytes before it as lost.
     pub fn try_read_byte(&mut self) -> Option<Result<u8, Error>> {
-        if mmio::read(FR) & FR_RXFE != 0 {
-            return None;
-        }
-        let word = mmio::read(DR);
-        Some(if word & DR_OE != 0 {
-            Err(Error::Overrun)
-        } else if word & DR_BE != 0 {
-            Err(Error::Break)
-        } else if word & DR_FE != 0 {
-            Err(Error::Framing)
-        } else if word & DR_PE != 0 {
-            Err(Error::Parity)
-        } else {
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "the data byte is the low 8 bits"
-            )]
-            Ok(word as u8)
-        })
+        try_read_byte()
     }
 
-    /// Bytes waiting in the receive FIFO, without blocking: fills `buf` with
-    /// what is there and returns how many.
-    fn read_available(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
-        let mut n = 0;
-        while n < buf.len() {
-            match self.try_read_byte() {
-                Some(Ok(byte)) => {
-                    buf[n] = byte;
-                    n += 1;
-                }
-                Some(Err(e)) => return Err(e),
-                None => break,
-            }
-        }
-        Ok(n)
+    /// Splits the UART into halves that can be used separately, such as from
+    /// different tasks: receiving and transmitting use separate FIFOs.
+    #[must_use]
+    pub fn split(self) -> (Pl011Rx, Pl011Tx) {
+        (Pl011Rx { _private: () }, Pl011Tx { _private: () })
     }
+}
+
+/// The receiving half of a [`Pl011`], from [`Pl011::split`].
+#[derive(Debug)]
+pub struct Pl011Rx {
+    _private: (),
+}
+
+/// The transmitting half of a [`Pl011`], from [`Pl011::split`].
+#[derive(Debug)]
+pub struct Pl011Tx {
+    _private: (),
+}
+
+fn try_read_byte() -> Option<Result<u8, Error>> {
+    if mmio::read(FR) & FR_RXFE != 0 {
+        return None;
+    }
+    let word = mmio::read(DR);
+    Some(if word & DR_OE != 0 {
+        Err(Error::Overrun)
+    } else if word & DR_BE != 0 {
+        Err(Error::Break)
+    } else if word & DR_FE != 0 {
+        Err(Error::Framing)
+    } else if word & DR_PE != 0 {
+        Err(Error::Parity)
+    } else {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the data byte is the low 8 bits"
+        )]
+        Ok(word as u8)
+    })
+}
+
+/// Bytes waiting in the receive FIFO, without blocking: fills `buf` with what
+/// is there and returns how many.
+fn read_available(buf: &mut [u8]) -> Result<usize, Error> {
+    let mut n = 0;
+    while n < buf.len() {
+        match try_read_byte() {
+            Some(Ok(byte)) => {
+                buf[n] = byte;
+                n += 1;
+            }
+            Some(Err(e)) => return Err(e),
+            None => break,
+        }
+    }
+    Ok(n)
+}
+
+/// Queues as much of `buf` as the transmit FIFO has room for, and returns
+/// how much.
+fn write_available(buf: &[u8]) -> usize {
+    let mut n = 0;
+    while n < buf.len() && mmio::read(FR) & FR_TXFF == 0 {
+        mmio::write(DR, u32::from(buf[n]));
+        n += 1;
+    }
+    n
+}
+
+/// Whether everything queued has left the UART.
+fn tx_done() -> bool {
+    mmio::read(FR) & (FR_TXFE | FR_BUSY) == FR_TXFE
+}
+
+// The async reads and writes poll the FIFOs and yield to the executor between
+// polls (there is no interrupt handling yet), as the SDHCI driver does.
+
+async fn read_async(buf: &mut [u8]) -> Result<usize, Error> {
+    if buf.is_empty() {
+        return Ok(0);
+    }
+    poll_fn(|cx| match read_available(buf) {
+        Ok(0) => {
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+        result => Poll::Ready(result),
+    })
+    .await
+}
+
+async fn write_async(buf: &[u8]) -> Result<usize, Error> {
+    if buf.is_empty() {
+        return Ok(0);
+    }
+    poll_fn(|cx| match write_available(buf) {
+        0 => {
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+        n => Poll::Ready(Ok(n)),
+    })
+    .await
+}
+
+async fn flush_async() -> Result<(), Error> {
+    poll_fn(|cx| {
+        if tx_done() {
+            Poll::Ready(Ok(()))
+        } else {
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+    })
+    .await
+}
+
+fn read_blocking(buf: &mut [u8]) -> Result<usize, Error> {
+    if buf.is_empty() {
+        return Ok(0);
+    }
+    loop {
+        let n = read_available(buf)?;
+        if n > 0 {
+            return Ok(n);
+        }
+    }
+}
+
+fn write_blocking(buf: &[u8]) -> usize {
+    let mut rest = buf;
+    while !rest.is_empty() {
+        rest = &rest[write_available(rest)..];
+    }
+    buf.len()
 }
 
 /// The integer and 6-bit fractional divisor of `clock_hz / (16 * baud)`,
@@ -197,26 +299,29 @@ impl embedded_io::ErrorType for Pl011 {
     type Error = Error;
 }
 
+impl embedded_io::ErrorType for Pl011Rx {
+    type Error = Error;
+}
+
+impl embedded_io::ErrorType for Pl011Tx {
+    type Error = Error;
+}
+
 impl embedded_io::Read for Pl011 {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
-        if buf.is_empty() {
-            return Ok(0);
-        }
-        loop {
-            let n = self.read_available(buf)?;
-            if n > 0 {
-                return Ok(n);
-            }
-        }
+        read_blocking(buf)
+    }
+}
+
+impl embedded_io::Read for Pl011Rx {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        read_blocking(buf)
     }
 }
 
 impl embedded_io::Write for Pl011 {
     fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
-        for &byte in buf {
-            self.write_byte(byte);
-        }
-        Ok(buf.len())
+        Ok(write_blocking(buf))
     }
 
     fn flush(&mut self) -> Result<(), Error> {
@@ -225,54 +330,45 @@ impl embedded_io::Write for Pl011 {
     }
 }
 
-// The async versions poll the FIFOs and yield to the executor between polls
-// (there is no interrupt handling yet), as the SDHCI driver does.
+impl embedded_io::Write for Pl011Tx {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
+        Ok(write_blocking(buf))
+    }
+
+    fn flush(&mut self) -> Result<(), Error> {
+        while !tx_done() {}
+        Ok(())
+    }
+}
+
 impl embedded_io_async::Read for Pl011 {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
-        if buf.is_empty() {
-            return Ok(0);
-        }
-        poll_fn(|cx| match self.read_available(buf) {
-            Ok(0) => {
-                cx.waker().wake_by_ref();
-                Poll::Pending
-            }
-            result => Poll::Ready(result),
-        })
-        .await
+        read_async(buf).await
+    }
+}
+
+impl embedded_io_async::Read for Pl011Rx {
+    async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        read_async(buf).await
     }
 }
 
 impl embedded_io_async::Write for Pl011 {
     async fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
-        if buf.is_empty() {
-            return Ok(0);
-        }
-        poll_fn(|cx| {
-            let mut n = 0;
-            while n < buf.len() && mmio::read(FR) & FR_TXFF == 0 {
-                mmio::write(DR, u32::from(buf[n]));
-                n += 1;
-            }
-            if n == 0 {
-                cx.waker().wake_by_ref();
-                Poll::Pending
-            } else {
-                Poll::Ready(Ok(n))
-            }
-        })
-        .await
+        write_async(buf).await
     }
 
     async fn flush(&mut self) -> Result<(), Error> {
-        poll_fn(|cx| {
-            if mmio::read(FR) & (FR_TXFE | FR_BUSY) == FR_TXFE {
-                Poll::Ready(Ok(()))
-            } else {
-                cx.waker().wake_by_ref();
-                Poll::Pending
-            }
-        })
-        .await
+        flush_async().await
+    }
+}
+
+impl embedded_io_async::Write for Pl011Tx {
+    async fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
+        write_async(buf).await
+    }
+
+    async fn flush(&mut self) -> Result<(), Error> {
+        flush_async().await
     }
 }
