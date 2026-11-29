@@ -31,6 +31,10 @@ embassy-futures = { version = "0.1.2", optional = true }
 # The `wifi` feature: embassy's WiFi driver for the chip, and its timers.
 cyw43 = { version = "0.7.0", optional = true }
 embassy-time = { version = "0.5.1", optional = true }
+# The `usb` feature: embassy's Synopsys DWC2 driver and the driver trait it
+# implements.
+embassy-usb-synopsys-otg = { version = "0.4.0", optional = true }
+embassy-usb-driver = { version = "0.3.0", optional = true }
 
 [features]
 default = ["rt"]
@@ -51,6 +55,9 @@ embassy = [
 # unreleased cyw43 that the workspace's [patch] pins; a crate using this
 # feature needs the same [patch] entries.
 wifi = ["embassy", "dep:cyw43", "dep:embassy-time"]
+# The USB controller as a device for `embassy-usb` (`rpi_hal::usb`). The
+# driver comes from embassy's main branch, so the same [patch] note applies.
+usb = ["embassy", "dep:embassy-usb-synopsys-otg", "dep:embassy-usb-driver"]
 
 [lints]
 workspace = true
@@ -107,6 +114,10 @@ embassy-sync = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d38
 embassy-time = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
 embassy-time-driver = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
 embassy-time-queue-utils = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
+embassy-usb-synopsys-otg = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
+embassy-usb-driver = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
+embassy-usb = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
+embassy-hal-internal = { git = "https://github.com/virzak/embassy", rev = "a4d2047a38d389e42af785e8f2e6ac671b5e06ae" }
 
 [patch."https://github.com/embassy-rs/xarxa"]
 xarxa = { git = "https://github.com/virzak/xarxa", rev = "ff5769fb1b03318aa3f7659faedb287fce776c7d" }

@@ -16,7 +16,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | embassy executor and time driver         | Sleeps when idle, woken by interrupts (`embassy` feature, `idle_probe`)                |
 | WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 30-35 Mbit/s (`wifi_ap`)                   |
 | PL011 UART for the Bluetooth HCI         | bt-classic on the patched controller: discoverable, pairs (`bt_discoverable`)          |
-| DWC2 USB device                          | Planned                                                                                |
+| DWC2 USB device for `embassy-usb`        | CDC-ACM echo at high speed, about 94 Mbit/s each way (`usb` feature, `usb_serial`)     |
 
 Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on. `rpi_hal::irq` installs exception vectors there and routes the BCM2835's peripheral interrupts to EL2 (the firmware leaves `HCR_EL2.IMO` clear, which masks them). A fault prints its syndrome, return address and faulting address on the console instead of hanging. The embassy executor sleeps in `wfi` when no task is ready, with system timer channel 1 waking it for the next timer: `idle_probe` measured 99.9% of the time asleep with timer ticks within 1 µs. The PL011 and the SDHCI's wait for the WiFi chip wake on their interrupts too (with the `embassy` feature), so `bt_discoverable` idles at 99.9%, and `wifi_ap` at 98% with no traffic and about 40% while receiving 31 Mbit/s. The SDHCI's card interrupt needs its status enable cleared in the handler and set again on re-arm, as the SD host controller specification says; left set, the controller latches the interrupt and it fires about 650,000 times a second.
 
@@ -101,12 +101,30 @@ cargo run --release --features rpi-hal-firmware/bt --bin bt_discoverable -- --un
 
 `bt_discoverable` does the same, then runs bt-classic over the UART: discoverable and connectable as `rpi-hal`, with wireless Android Auto's SDP record on RFCOMM channel 8, whose data it echoes. The stack is ready 0.8 s after the program starts. An Android 16 tablet found it, paired with Secure Simple Pairing (P-256, Just Works), encrypted the link and read the SDP records. Link keys stay in RAM, so a reset forgets bonds.
 
+## USB
+
+The micro-USB port marked USB (not PWR) is the DWC2 controller, which `rpi_hal::usb` (the `usb` feature) powers on and hands to embassy's `embassy-usb-synopsys-otg` as a USB device, driven by its interrupt. `usb_probe` prints what the controller reports about itself; `usb_serial` is a CDC-ACM serial port that echoes what the host sends.
+
+```sh
+cargo run --release --features rpi-hal-firmware/usb --bin usb_serial -- --until "host opened"
+```
+
+Windows enumerates it as a USB serial device (`c0de:cafe`, embassy's test IDs) at high speed. A full-duplex echo moved 64 MiB at about 94 Mbit/s each way, intact. Two things matter at high speed:
+
+- `embassy_usb::Config::max_speed` must be `UsbDeviceSpeed::High`. embassy-usb otherwise writes full-speed descriptors, and Windows rejects the device ("Invalid Configuration Descriptor").
+- The cable. On two cheap cables, high speed failed: under load on one, at enumeration on the other. Both worked at full speed (`usb::Speed::Full`, or build `usb_serial` with `USB_FULL_SPEED=1`), at about 2.6 Mbit/s each way.
+
+The port's 5 V is wired to PWR IN, so a computer on the other end of a normal cable powers the Pi, and switching its own supply off no longer resets it. Use a cable or adapter that leaves 5 V unconnected, such as a USB power blocker. The controller does not need it: it treats the bus as always powered.
+
+`usb_serial` logs through a RAM buffer that a task writes out (`USB_LOG=trace` shows embassy-usb's records). Printing to the console from the USB interrupt handler takes long enough to wedge the driver.
+
 ## Using it from another crate
 
 The programs in `firmware/` are examples and tests; the board support they share is in the library, for other crates to build on:
 
 - `rpi_hal::bluetooth::bring_up(patch)` powers and patches the Bluetooth controller and returns the PL011 at 3 Mbaud with what the controller reported.
 - `rpi_hal::wifi` (the `wifi` feature): `new` powers the WiFi chip and starts `cyw43`, returning its runner to spawn; `init` then loads the CLM and country.
+- `rpi_hal::usb::driver` (the `usb` feature) powers the USB controller on and returns embassy's driver for it, for `embassy_usb::Builder`.
 - `rpi_hal::embassy::run` (the `embassy` feature) starts the executor; `rpi_hal::entry!` is the program's entry point.
 
 The firmware files are the caller's to include: get them with `scripts/fetch-wifi-firmware.sh` and `scripts/fetch-bt-firmware.sh`. Until embassy releases the `cyw43` changes the `wifi` feature needs, a crate using it has to copy this workspace's `[patch]` sections, since Cargo only applies patches from the top-level workspace.

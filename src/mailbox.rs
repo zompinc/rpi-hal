@@ -133,3 +133,50 @@ fn clock_query(tag: u32, clock: Clock) -> Result<u32, Error> {
         Err(Error)
     }
 }
+
+const TAG_SET_POWER_STATE: u32 = 0x0002_8001;
+const POWER_ON: u32 = 1 << 0;
+const POWER_WAIT: u32 = 1 << 1;
+const POWER_NO_DEVICE: u32 = 1 << 1;
+
+/// Devices whose power the firmware switches, for [`set_power`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Device {
+    /// The USB controller (DWC2), which the firmware calls the USB HCD.
+    Usb = 3,
+}
+
+/// Switches `device` on or off and waits until it is, returning whether it
+/// is on.
+///
+/// # Errors
+///
+/// [`Error`] if the firmware does not answer or has no such device.
+pub fn set_power(device: Device, on: bool) -> Result<bool, Error> {
+    let mut msg = Message([
+        8 * 4, // buffer size in bytes
+        REQUEST,
+        TAG_SET_POWER_STATE,
+        8, // value buffer size
+        0, // request
+        device as u32,
+        if on {
+            POWER_ON | POWER_WAIT
+        } else {
+            POWER_WAIT
+        },
+        0, // end tag
+    ]);
+    call(&mut msg)?;
+    // SAFETY: the reply was written in place by the firmware.
+    #[allow(unsafe_code)]
+    let (id, state) = unsafe {
+        let p = msg.0.as_ptr();
+        (p.add(5).read_volatile(), p.add(6).read_volatile())
+    };
+    if id != device as u32 || state & POWER_NO_DEVICE != 0 {
+        return Err(Error);
+    }
+    Ok(state & POWER_ON != 0)
+}
