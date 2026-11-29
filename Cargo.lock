@@ -886,7 +886,9 @@ version = "0.1.0"
 dependencies = [
  "aligned",
  "critical-section",
+ "cyw43",
  "embassy-executor",
+ "embassy-time",
  "embassy-time-driver",
  "embassy-time-queue-utils",
  "embedded-hal 1.0.0",
