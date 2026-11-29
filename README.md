@@ -13,7 +13,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | Serial chainloader and `cargo run`       | Works on hardware                                                                      |
 | MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
 | embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
-| WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 27 Mbit/s (`wifi_ap`)                      |
+| WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 30-35 Mbit/s (`wifi_ap`)                   |
 | PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic)                       |
 | DWC2 USB device                          | Planned                                                                                |
 
@@ -76,15 +76,15 @@ cargo run --release --features rpi-hal-firmware/wifi --bin wifi_scan
 
 On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready after about 0.9 s.
 
-`wifi_ap` is the wireless Android Auto dongle's WiFi side: the access point `AAWirelessDongle` on channel 6 (its BSSID logged at start-up), the network `10.0.0.1/24` with a DHCP server leasing `10.0.0.2` to `.5` for 12 hours and no router or DNS, and a TCP sink on the relay's port, 5288, that reports the rate once a second. `AA_WIFI_SSID`, `AA_WIFI_PASSWORD` and `AA_WIFI_OPEN` set the network at build time. Measured with a laptop on the open network, sending TCP for 5 minutes: 27.8 Mbit/s on average, no second below 12.9 Mbit/s. Getting there took:
+`wifi_ap` is the wireless Android Auto dongle's WiFi side: the access point `AAWirelessDongle` on channel 6 (its BSSID logged at start-up), the network `10.0.0.1/24` with a DHCP server leasing `10.0.0.2` to `.5` for 12 hours and no router or DNS, and a TCP sink on the relay's port, 5288, that reports the rate once a second. `AA_WIFI_SSID`, `AA_WIFI_PASSWORD` and `AA_WIFI_OPEN` set the network at build time. Measured over WPA2, sending TCP to the relay port: a Windows laptop 34.9 Mbit/s on average over a minute, an Android tablet 30 Mbit/s with no second below 24.8, both with no packets dropped. Getting there took:
 
-- **32 packets of queue in `cyw43` instead of 4.** With 4, the receive queue overflows and the chip's packets are dropped: 2.4 Mbit/s.
-- **A packet pool larger than that queue** (64 buffers). With no more than the queue, it can take every buffer and leave the IP stack none to send ACKs with; the link stalls within seconds. A compile-time check enforces this.
+- **A queue in `cyw43` that holds a TCP window** (64 packets instead of 4, `AA_QUEUE`). With 4, the receive queue overflows and the chip's packets are dropped: 2.4 Mbit/s. The relay socket's 64 KiB window (`AA_TCP_RX_KIB`) is about 45 full segments; a 16 KiB window gave the tablet 16.4 Mbit/s and 32 KiB gave 24.6.
+- **A packet pool larger than that queue** (128 buffers, `AA_PACKET_BUFFERS`). With no more than the queue, it can take every buffer and leave the IP stack none to send ACKs with; the link stalls within seconds. A compile-time check enforces this.
+- **Receive buffers with room for the firmware's headers** (embassy-rs/embassy#7682). Some full-size frames come with 12 bytes of BDC data offset where `cyw43` left room for 4; they didn't fit and were dropped, every maximum-size segment from the tablet.
 - **An authoritative DHCP server.** A client that rejoins after the dongle restarted asks to keep its old address; a server that stays silent, as RFC 2131 lets a non-authoritative one, makes Windows drop that address after about 20 s, and every connection with it.
-
 - **Clearing the chip's interrupt status before reading its frames, not after** (embassy-rs/embassy#7681). Clearing after also cleared the indication of a frame that arrived meanwhile, which then sat unread: bring-up of the access point hung in 10 of 30 boots, waiting for an ioctl reply. A hardware watchdog armed for 15 s around bring-up still resets the board if it ever hangs.
 
-Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (on the fork for now): `wifi_ap` derives the PMK once at start-up (33 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth`. Measured the same way on WPA2: 26.9 Mbit/s on average over 5 minutes, no second below 13.3 Mbit/s.
+Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator (the Pico W's CYW43439 firmware is built with `idauth`): with `start_ap_wpa2`, a client associates, then times out in the key exchange. So the handshake runs on the Pi, in `cyw43`'s `host-auth` feature (on the fork for now): `wifi_ap` derives the PMK once at start-up (36 ms), seeds the nonces and group key from the hardware RNG and starts the access point with `start_ap_wpa2_host_auth` (embassy-rs/embassy#7679). CCMP costs nothing measurable: the open network ran at the same rate.
 
 ## Boot from the SD card
 

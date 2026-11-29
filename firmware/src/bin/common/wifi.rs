@@ -42,10 +42,30 @@ static NVRAM: &Aligned<A4, [u8]> = &Aligned(*include_bytes!(concat!(
 type Runner = cyw43::Runner<'static, cyw43::SdioBus<Sdhci>, cyw43::Cyw43430>;
 
 /// Packets that can wait between the driver and the IP stack, each way.
-/// cyw43's default of 4 drops most of a busy link's traffic (2 Mbit/s); 32
-/// sustains about 28. The IP stack's packet pool must hold more than this,
-/// or the queue can take every buffer and leave none to answer with.
-pub const QUEUE: usize = 32;
+/// cyw43's default of 4 drops most of a busy link's traffic (2 Mbit/s). It
+/// must hold a full TCP window of segments (about 45 for `wifi_ap`'s 64 KiB),
+/// or a burst overflows it. The IP stack's packet pool must hold more than
+/// this, or the queue can take every buffer and leave none to answer with.
+/// `AA_QUEUE` at build time.
+pub const QUEUE: usize = parse_usize(option_env!("AA_QUEUE"), 64);
+
+/// A decimal number from a build-time setting, or `default` when unset or
+/// empty.
+pub const fn parse_usize(s: Option<&str>, default: usize) -> usize {
+    let Some(s) = s else { return default };
+    if s.is_empty() {
+        return default;
+    }
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    let mut n = 0;
+    while i < bytes.len() {
+        assert!(bytes[i].is_ascii_digit(), "not a number");
+        n = n * 10 + (bytes[i] - b'0') as usize;
+        i += 1;
+    }
+    n
+}
 
 /// Brings the chip up and returns its control handle and network device.
 pub async fn start(
