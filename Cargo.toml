@@ -25,6 +25,8 @@ critical-section = { version = "1.2.0", optional = true, features = ["restore-st
 embassy-executor = { version = "0.10.0", optional = true }
 embassy-time-driver = { version = "0.2.2", optional = true, features = ["tick-hz-1_000_000"] }
 embassy-time-queue-utils = { version = "0.3.2", optional = true }
+# Wakers that interrupt handlers wake (the `embassy` feature).
+embassy-sync = { version = "0.8.0", optional = true }
 # The `wifi` feature: embassy's WiFi driver for the chip, and its timers.
 cyw43 = { version = "0.7.0", optional = true }
 embassy-time = { version = "0.5.1", optional = true }
@@ -40,6 +42,7 @@ embassy = [
   "dep:embassy-executor",
   "dep:embassy-time-driver",
   "dep:embassy-time-queue-utils",
+  "dep:embassy-sync",
 ]
 # Brings up the WiFi chip with embassy's `cyw43` (`rpi_hal::wifi`). Needs the
 # unreleased cyw43 that the workspace's [patch] pins; a crate using this
