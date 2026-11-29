@@ -13,7 +13,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | Serial chainloader and `cargo run`       | Works on hardware                                                                      |
 | MMU and caches                           | Identity map, RAM cached; needed for atomics                                           |
 | embassy executor and time driver         | Works on hardware (`embassy` feature)                                                  |
-| WiFi via `cyw43`                         | Scans (`wifi_scan`); BCM43430 support not yet upstream                                 |
+| WiFi via `cyw43`                         | Scan, and the dongle's open access point at 28 Mbit/s (`wifi_ap`); WPA2 not yet        |
 | PL011 UART for the Bluetooth HCI         | Planned, for [bt-classic](https://github.com/zompinc/bt-classic)                       |
 | DWC2 USB device                          | Planned                                                                                |
 
@@ -67,15 +67,22 @@ A program can only be reset from the host if its main loop calls `MiniUart::poll
 
 ## WiFi
 
-The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the WiFi programs (the firmware's `wifi` feature) need BCM43430 support in `cyw43`, which is not released yet. Until both are, build against a local embassy checkout:
+The `embassy` feature adds `rpi_hal::embassy::run`, an executor with a time driver on the system timer. It needs `embassy-executor`'s custom-pender API from embassy's main branch (Rust 1.100, pinned in `rust-toolchain.toml`), and the WiFi programs (the firmware's `wifi` feature) need changes not released yet: BCM43430 support and configurable queue lengths in `cyw43` (embassy-rs/embassy#7673, #7676), and an authoritative DHCP server in xarxa and `embassy-net`. `Cargo.toml`'s `[patch]` pins all of them to commits on forks, so a plain build works:
 
 ```sh
 scripts/fetch-wifi-firmware.sh    # firmware, CLM and NVRAM into artifacts/wifi/
-cp .cargo/local-embassy.toml.example .cargo/local-embassy.toml    # then set the path
-cargo --config .cargo/local-embassy.toml run --release --features rpi-hal-firmware/wifi --bin wifi_scan
+cargo run --release --features rpi-hal-firmware/wifi --bin wifi_scan
 ```
 
-On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready to scan after about 1.1 s. `wifi_ap` starts an access point 0.2-0.3 s later, which a laptop joins at 72 Mbps when it is open.
+On the Zero 2 W the chip's firmware is up 121 ms after `cyw43` starts, and the chip is ready after about 0.9 s.
+
+`wifi_ap` is the wireless Android Auto dongle's WiFi side: the access point `AAWirelessDongle` on channel 6 (its BSSID logged at start-up), the network `10.0.0.1/24` with a DHCP server leasing `10.0.0.2` to `.5` for 12 hours and no router or DNS, and a TCP sink on the relay's port, 5288, that reports the rate once a second. `AA_WIFI_SSID`, `AA_WIFI_PASSWORD` and `AA_WIFI_OPEN` set the network at build time. Measured with a laptop on the open network, sending TCP for 5 minutes: 27.8 Mbit/s on average, no second below 12.9 Mbit/s. Getting there took:
+
+- **32 packets of queue in `cyw43` instead of 4.** With 4, the receive queue overflows and the chip's packets are dropped: 2.4 Mbit/s.
+- **A packet pool larger than that queue** (64 buffers). With no more than the queue, it can take every buffer and leave the IP stack none to send ACKs with; the link stalls within seconds. A compile-time check enforces this.
+- **An authoritative DHCP server.** A client that rejoins after the dongle restarted asks to keep its old address; a server that stays silent, as RFC 2131 lets a non-authoritative one, makes Windows drop that address after about 20 s, and every connection with it.
+
+Bring-up of the access point has hung now and then, too rarely to catch since diagnostics went in; a hardware watchdog armed for 15 s resets the board if it does.
 
 WPA2 does not work yet: Raspberry Pi's firmware for this chip is built for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator or supplicant (the Pico W's CYW43439 firmware is built with `idauth` and `idsup`). A client associates, then times out in the key exchange. The handshake has to run on the Pi.
 

@@ -38,16 +38,9 @@ jobs:
             . -> target
             tools/rpi-run -> target
 
-      # The `embassy` feature needs embassy-executor's custom-pender API,
-      # which is on embassy's main branch but not in a release yet: build it
-      # against a pinned commit, the way .cargo/local-embassy.toml.example
-      # does locally.
-      - name: Embassy checkout
-        run: |
-          git init -q "$RUNNER_TEMP/embassy"
-          git -C "$RUNNER_TEMP/embassy" fetch -q --depth 1 https://github.com/embassy-rs/embassy 153b9b2cb44f7bdc4ea3b3af85eb31b8950624f3
-          git -C "$RUNNER_TEMP/embassy" checkout -q FETCH_HEAD
-          sed -e "s|<embassy checkout>|$RUNNER_TEMP/embassy|" .cargo/local-embassy.toml.example > "$RUNNER_TEMP/local-embassy.toml"
+      # The WiFi programs include the chip's firmware, which is not committed.
+      - name: WiFi firmware
+        run: sh scripts/fetch-wifi-firmware.sh
 
       - name: Format
         run: |
@@ -56,15 +49,15 @@ jobs:
 
       # Each feature set, on the Pi's target (the default in .cargo/config.toml).
       # Only the library and the programs: nothing here runs on the host, and
-      # the bare-metal target has no test harness. The WiFi programs (the
-      # firmware's `wifi` feature) need BCM43430 support in cyw43 that is not
-      # upstream yet, so they are left out.
+      # the bare-metal target has no test harness. The unreleased embassy and
+      # xarxa changes come from the commits Cargo.toml's [patch] pins.
       - name: Clippy
         run: |
           cargo clippy --release -p rpi-hal --lib -- -D warnings
           cargo clippy --release -p rpi-hal --lib --no-default-features -- -D warnings
+          cargo clippy --release -p rpi-hal --lib --features embassy -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins -- -D warnings
-          cargo clippy --config "$RUNNER_TEMP/local-embassy.toml" --release -p rpi-hal --lib --features embassy -- -D warnings
+          cargo clippy --release -p rpi-hal-firmware --bins --features wifi -- -D warnings
           (cd tools/rpi-run && cargo clippy --all-targets -- -D warnings)
 
       - name: Docs
@@ -72,9 +65,9 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: |
           cargo doc --no-deps -p rpi-hal
-          cargo doc --config "$RUNNER_TEMP/local-embassy.toml" --no-deps -p rpi-hal --features embassy
+          cargo doc --no-deps -p rpi-hal --features embassy
           (cd tools/rpi-run && cargo doc --no-deps)
 
       # The boot images: what scripts/build-image.sh turns into kernel8.img.
       - name: Build boot images
-        run: cargo build --release -p rpi-hal-firmware --bins
+        run: cargo build --release -p rpi-hal-firmware --bins --features wifi
