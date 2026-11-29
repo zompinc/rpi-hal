@@ -17,6 +17,7 @@ Bare-metal Rust drivers for the Raspberry Pi Zero 2 W (BCM2710, Cortex-A53), no 
 | WiFi via `cyw43`                         | Scan, and the dongle's WPA2 access point at 30-35 Mbit/s (`wifi_ap`)                   |
 | PL011 UART for the Bluetooth HCI         | bt-classic on the patched controller: discoverable, pairs (`bt_discoverable`)          |
 | DWC2 USB device for `embassy-usb`        | CDC-ACM echo at high speed, about 94 Mbit/s each way (`usb` feature, `usb_serial`)     |
+| SD card (sdhost) and power-safe storage  | 4-bit 50 MHz, 13-21 MB/s reads; record store, in-place slots, tryboot (`sd_probe`)     |
 
 Code runs at EL2 as the firmware hands it over, on core 0, with the MMU and caches on. `rpi_hal::irq` installs exception vectors there and routes the BCM2835's peripheral interrupts to EL2 (the firmware leaves `HCR_EL2.IMO` clear, which masks them). A fault prints its syndrome, return address and faulting address on the console instead of hanging. The embassy executor sleeps in `wfi` when no task is ready, with system timer channel 1 waking it for the next timer: `idle_probe` measured 99.9% of the time asleep with timer ticks within 1 µs. The PL011 and the SDHCI's wait for the WiFi chip wake on their interrupts too (with the `embassy` feature), so `bt_discoverable` idles at 99.9%, and `wifi_ap` at 98% with no traffic and about 40% while receiving 31 Mbit/s. The SDHCI's card interrupt needs its status enable cleared in the handler and set again on re-arm, as the SD host controller specification says; left set, the controller latches the interrupt and it fires about 650,000 times a second.
 
@@ -118,6 +119,16 @@ The port's 5 V is wired to PWR IN, so a computer on the other end of a normal ca
 
 `usb_serial` logs through a RAM buffer that a task writes out (`USB_LOG=trace` shows embassy-usb's records). Printing to the console from the USB interrupt handler takes long enough to wedge the driver.
 
+## SD card
+
+`rpi_hal::sdhost` drives the card slot through the SoC's sdhost controller (the Arasan one stays with WiFi), with blocking, polled block reads and writes; a write returns once the card has programmed the data. With the `fat` feature, `SdBlockDevice` is embedded-sdmmc's block device. `rpi_hal::sdstore` adds what a card in a car needs, since power goes without warning: a record store in raw blocks before the first partition (for Bluetooth link keys), and `file_extent`, to overwrite a preallocated image file in place without changing the FAT. `watchdog::reset_into_tryboot` reboots into the firmware's tryboot mode, which works on the Zero 2 W.
+
+```sh
+cargo run --release --features rpi-hal-firmware/fat --bin sd_probe
+```
+
+`sd_probe` only reads unless built with `SD_WRITE=1`, and then only writes to a card with a file named `SDWRITE.OK` in its root. [docs/sd-card.md](docs/sd-card.md) explains the design, what was measured, and what is still open for over-the-air updates.
+
 ## Using it from another crate
 
 The programs in `firmware/` are examples and tests; the board support they share is in the library, for other crates to build on:
@@ -125,6 +136,7 @@ The programs in `firmware/` are examples and tests; the board support they share
 - `rpi_hal::bluetooth::bring_up(patch)` powers and patches the Bluetooth controller and returns the PL011 at 3 Mbaud with what the controller reported.
 - `rpi_hal::wifi` (the `wifi` feature): `new` powers the WiFi chip and starts `cyw43`, returning its runner to spawn; `init` then loads the CLM and country.
 - `rpi_hal::usb::driver` (the `usb` feature) powers the USB controller on and returns embassy's driver for it, for `embassy_usb::Builder`.
+- `rpi_hal::sdhost::Sd::new` initializes the SD card; `rpi_hal::sdstore::RecordStore` keeps a small record safe from power cuts.
 - `rpi_hal::embassy::run` (the `embassy` feature) starts the executor; `rpi_hal::entry!` is the program's entry point.
 
 The firmware files are the caller's to include: get them with `scripts/fetch-wifi-firmware.sh` and `scripts/fetch-bt-firmware.sh`. Until embassy releases the `cyw43` changes the `wifi` feature needs, a crate using it has to copy this workspace's `[patch]` sections, since Cargo only applies patches from the top-level workspace.

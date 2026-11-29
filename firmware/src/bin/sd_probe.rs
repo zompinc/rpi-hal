@@ -9,9 +9,11 @@
 //! `embedded-sdmmc`, and that file's blocks again in place, timing each.
 //!
 //! Built with `SD_TRYBOOT=1` (same `SDWRITE.OK` check), it instead writes
-//! `tryboot.txt` (`config.txt` plus `cmdline=trycmd.txt`) and `trycmd.txt`
-//! (`tryboot`), sets the firmware's tryboot flag and resets: `boot_probe`
-//! then shows whether the firmware read `tryboot.txt`.
+//! `tryboot.txt` (`config.txt` plus `boot_delay=4`, `uart_2ndstage=1` and
+//! `gpio=26=op,dl`), sets the firmware's tryboot flag and resets. If the
+//! firmware reads `tryboot.txt`, the console shows the firmware's boot log,
+//! the chainloader comes up about 4 s later than after a normal reset, and
+//! `boot_probe` reports GPIO 26 as an output.
 //!
 //! Ends with `PASS` or `FAIL: <why>`.
 
@@ -375,7 +377,7 @@ fn write_tests(
     Ok(())
 }
 
-/// Writes `tryboot.txt` and `trycmd.txt`, sets the tryboot flag and
+/// Writes `tryboot.txt`, sets the tryboot flag and
 /// resets.
 fn set_up_tryboot(uart: &mut MiniUart, sd: Sd) -> Result<(), Fail> {
     let fs = VolumeManager::new(SdBlockDevice::new(sd), FixedTime);
@@ -395,23 +397,23 @@ fn set_up_tryboot(uart: &mut MiniUart, sd: Sd) -> Result<(), Fail> {
         file.close()?;
         let file = root.open_file_in_dir("TRYBOOT.TXT", Mode::ReadWriteCreateOrTruncate)?;
         file.write(&config[..n])?;
+        // Markers of a tryboot boot that need no help from the booted
+        // program: the firmware does not pass `cmdline=` through the mailbox
+        // without a device tree.
         file.write(
-            b"
-# Written by sd_probe: a marker the booted program can read.
-cmdline=trycmd.txt
-",
-        )?;
-        file.close()?;
-        let file = root.open_file_in_dir("TRYCMD.TXT", Mode::ReadWriteCreateOrTruncate)?;
-        file.write(
-            b"tryboot
-",
+            b"\n# Written by sd_probe: markers of a tryboot boot. A 4 s delay\n\
+              # before the kernel and the firmware's own log on the UART show on\n\
+              # the console; GPIO 26 as an output is what the booted program\n\
+              # can read.\n\
+              boot_delay=4\n\
+              uart_2ndstage=1\n\
+              gpio=26=op,dl\n",
         )?;
         file.close()?;
         root.close()?;
         volume.close()?;
     }
-    writeln!(uart, "wrote tryboot.txt and trycmd.txt").ok();
+    writeln!(uart, "wrote tryboot.txt").ok();
     rpi_hal::mailbox::set_reboot_flags(1).map_err(|_| fail("set reboot flags failed"))?;
     writeln!(uart, "tryboot flag set; resetting").ok();
     let until = now_us() + 50_000;

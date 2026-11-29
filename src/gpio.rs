@@ -61,6 +61,27 @@ pub fn set_function(pin: u8, function: Function) {
     mmio::write(reg, value);
 }
 
+/// The function pin `pin` is switched to now.
+///
+/// # Panics
+///
+/// If `pin` is not below [`PIN_COUNT`].
+#[must_use]
+pub fn function(pin: u8) -> Function {
+    assert!(pin < PIN_COUNT);
+    let reg = GPFSEL0 + 4 * usize::from(pin / 10);
+    match (mmio::read(reg) >> (3 * u32::from(pin % 10))) & 0b111 {
+        0b000 => Function::Input,
+        0b001 => Function::Output,
+        0b100 => Function::Alt0,
+        0b101 => Function::Alt1,
+        0b110 => Function::Alt2,
+        0b111 => Function::Alt3,
+        0b011 => Function::Alt4,
+        _ => Function::Alt5,
+    }
+}
+
 /// Sets the pull resistor of pin `pin`, using the BCM2837 `GPPUD` sequence.
 ///
 /// # Panics

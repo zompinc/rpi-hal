@@ -1,8 +1,11 @@
 //! Prints what the firmware says about this boot: its reboot flags (bit 0
 //! is tryboot), the command line it read, and the watchdog's reset status.
 //! Built with `TRYBOOT=readback`, it sets the tryboot flag, reads it back
-//! and clears it again. Built with `TRYBOOT=1`, it sets the tryboot flag and resets, to see
-//! what the firmware boots next. Ends with `PASS` or `FAIL: <why>`.
+//! and clears it again. Built with `TRYBOOT=reset`, it resets without the
+//! flag, to see that a tryboot lasts one boot. Built with `TRYBOOT=1`, it
+//! sets the tryboot flag and resets, to see what the firmware boots next.
+//! It also prints GPIO 26's function: `sd_probe`'s `tryboot.txt` makes it an
+//! output, as a marker of a tryboot boot. Ends with `PASS` or `FAIL: <why>`.
 
 #![no_std]
 #![no_main]
@@ -46,7 +49,14 @@ fn probe(uart: &mut MiniUart) -> Result<(), &'static str> {
     #[allow(unsafe_code)]
     let rsts = unsafe { core::ptr::read_volatile(PM_RSTS as *const u32) };
     writeln!(uart, "PM_RSTS: {rsts:#010x}").ok();
-    if option_env!("TRYBOOT") == Some("readback") {
+    writeln!(uart, "GPIO 26: {:?}", rpi_hal::gpio::function(26)).ok();
+    if option_env!("TRYBOOT") == Some("reset") {
+        writeln!(uart, "resetting without the tryboot flag").ok();
+        for _ in 0..100_000 {
+            core::hint::spin_loop();
+        }
+        watchdog::reset();
+    } else if option_env!("TRYBOOT") == Some("readback") {
         mailbox::set_reboot_flags(1).map_err(|_| "set reboot flags failed")?;
         let set = mailbox::reboot_flags().map_err(|_| "reboot flags read back failed")?;
         mailbox::set_reboot_flags(0).map_err(|_| "clear reboot flags failed")?;

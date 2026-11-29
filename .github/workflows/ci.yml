@@ -61,11 +61,13 @@ jobs:
           cargo clippy --release -p rpi-hal --lib --features embassy -- -D warnings
           cargo clippy --release -p rpi-hal --lib --features wifi -- -D warnings
           cargo clippy --release -p rpi-hal --lib --features usb -- -D warnings
+          cargo clippy --release -p rpi-hal --lib --features fat -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features embassy -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features wifi -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features bt -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features usb -- -D warnings
+          cargo clippy --release -p rpi-hal-firmware --bins --features fat -- -D warnings
           (cd tools/rpi-run && cargo clippy --all-targets -- -D warnings)
 
       - name: Docs
@@ -76,8 +78,9 @@ jobs:
           cargo doc --no-deps -p rpi-hal --features embassy
           cargo doc --no-deps -p rpi-hal --features wifi
           cargo doc --no-deps -p rpi-hal --features usb
+          cargo doc --no-deps -p rpi-hal --features fat
           (cd tools/rpi-run && cargo doc --no-deps)
 
       # The boot images: what scripts/build-image.sh turns into kernel8.img.
       - name: Build boot images
-        run: cargo build --release -p rpi-hal-firmware --bins --features embassy,wifi,bt,usb
+        run: cargo build --release -p rpi-hal-firmware --bins --features embassy,wifi,bt,usb,fat

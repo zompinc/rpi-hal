@@ -23,6 +23,22 @@ pub fn reset() -> ! {
     }
 }
 
+/// Resets the board into the firmware's tryboot mode: for this one boot,
+/// `bootcode.bin` and `start.elf` read `tryboot.txt` instead of
+/// `config.txt`; the boot after it reads `config.txt` again. The firmware
+/// clears the flag as it boots, so a program that needs to know it is on a
+/// tryboot boot needs a marker in `tryboot.txt`, such as a `gpio=` line it
+/// reads back with [`crate::gpio::function`] (see `docs/sd-card.md`).
+///
+/// # Errors
+///
+/// [`crate::mailbox::Error`] if the firmware does not take the flag; the
+/// board is then not reset.
+pub fn reset_into_tryboot() -> Result<core::convert::Infallible, crate::mailbox::Error> {
+    crate::mailbox::set_reboot_flags(1)?;
+    reset()
+}
+
 /// Arms the watchdog to reset the board after `ms` milliseconds (at most
 /// about 16 700) unless [`disarm`] or another `arm` comes first. It runs on
 /// hardware, so it fires even if the program hangs, timers included.
