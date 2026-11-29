@@ -38,9 +38,12 @@ jobs:
             . -> target
             tools/rpi-run -> target
 
-      # The WiFi programs include the chip's firmware, which is not committed.
-      - name: WiFi firmware
-        run: sh scripts/fetch-wifi-firmware.sh
+      # The WiFi and Bluetooth programs include the chip's firmware and the
+      # controller's patch, which are not committed.
+      - name: WiFi firmware and Bluetooth patch
+        run: |
+          sh scripts/fetch-wifi-firmware.sh
+          sh scripts/fetch-bt-firmware.sh
 
       - name: Format
         run: |
@@ -58,6 +61,7 @@ jobs:
           cargo clippy --release -p rpi-hal --lib --features embassy -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins -- -D warnings
           cargo clippy --release -p rpi-hal-firmware --bins --features wifi -- -D warnings
+          cargo clippy --release -p rpi-hal-firmware --bins --features bt -- -D warnings
           (cd tools/rpi-run && cargo clippy --all-targets -- -D warnings)
 
       - name: Docs
@@ -70,4 +74,4 @@ jobs:
 
       # The boot images: what scripts/build-image.sh turns into kernel8.img.
       - name: Build boot images
-        run: cargo build --release -p rpi-hal-firmware --bins --features wifi
+        run: cargo build --release -p rpi-hal-firmware --bins --features wifi,bt

@@ -55,6 +55,13 @@ wifi = [
   "dep:embassy-net",
   "dep:embassy-crypto-rustcrypto",
 ]
+# The Bluetooth programs; they need the controller's patch
+# (scripts/fetch-bt-firmware.sh).
+bt = []
+
+[[bin]]
+name = "bt_probe"
+required-features = ["bt"]
 
 [[bin]]
 name = "wifi_scan"
