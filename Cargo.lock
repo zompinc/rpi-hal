@@ -106,7 +106,7 @@ dependencies = [
  "bt-hci-transport",
  "embassy-futures",
  "embassy-sync",
- "embedded-io",
+ "embedded-io 0.7.1",
  "embedded-io-async",
  "log",
 ]
@@ -120,10 +120,10 @@ dependencies = [
  "bt-hci-transport",
  "btuuid",
  "embassy-sync",
- "embedded-io",
+ "embedded-io 0.7.1",
  "embedded-io-async",
  "futures-intrusive",
- "heapless",
+ "heapless 0.9.4",
  "log",
 ]
 
@@ -135,7 +135,7 @@ checksum = "6264f33e15ae182a945deee7c5e9043ef633e92d05003ba3ae012dd2513d9187"
 dependencies = [
  "bt-hci-transport",
  "embassy-sync",
- "embedded-io",
+ "embedded-io 0.7.1",
  "embedded-io-async",
 ]
 
@@ -145,7 +145,7 @@ version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ffb9819c69cf88877f5eebc8c5ade0ab50f2bf9475bbb3eb714d66c55b0cb64"
 dependencies = [
- "embedded-io",
+ "embedded-io 0.7.1",
  "embedded-io-async",
 ]
 
@@ -282,7 +282,7 @@ dependencies = [
  "embassy-sync",
  "embassy-time",
  "embedded-hal 1.0.0",
- "heapless",
+ "heapless 0.9.4",
  "log",
  "sdio",
 ]
@@ -384,7 +384,7 @@ dependencies = [
  "embassy-sync",
  "embassy-time",
  "embedded-io-async",
- "heapless",
+ "heapless 0.9.4",
  "log",
  "xarxa",
  "xarxa-driver",
@@ -408,7 +408,7 @@ dependencies = [
  "embedded-io-async",
  "futures-core",
  "futures-sink",
- "heapless",
+ "heapless 0.9.4",
 ]
 
 [[package]]
@@ -439,7 +439,7 @@ version = "0.3.2"
 source = "git+https://github.com/virzak/embassy?rev=a4d2047a38d389e42af785e8f2e6ac671b5e06ae#a4d2047a38d389e42af785e8f2e6ac671b5e06ae"
 dependencies = [
  "embassy-executor-timer-queue",
- "heapless",
+ "heapless 0.9.4",
 ]
 
 [[package]]
@@ -455,7 +455,7 @@ dependencies = [
  "embassy-time",
  "embassy-usb-driver",
  "embedded-io-async",
- "heapless",
+ "heapless 0.9.4",
  "log",
  "portable-atomic",
 ]
@@ -505,6 +505,12 @@ dependencies = [
 
 [[package]]
 name = "embedded-io"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
+
+[[package]]
+name = "embedded-io"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9eb1aa714776b75c7e67e1da744b81a129b3ff919c8712b5e1b32252c1f07cc7"
@@ -515,7 +521,19 @@ version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2564b9f813c544241430e147d8bc454815ef9ac998878d30cc3055449f7fd4c0"
 dependencies = [
- "embedded-io",
+ "embedded-io 0.7.1",
+]
+
+[[package]]
+name = "embedded-sdmmc"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce3c7f9ea039eeafc4a49597b7bd5ae3a1c8e51b2803a381cb0f29ce90fe1ec6"
+dependencies = [
+ "byteorder",
+ "embedded-hal 1.0.0",
+ "embedded-io 0.6.1",
+ "heapless 0.8.0",
 ]
 
 [[package]]
@@ -619,6 +637,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
 dependencies = [
  "byteorder",
+]
+
+[[package]]
+name = "heapless"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bfb9eb618601c89945a70e254898da93b13be0388091d42117462b265bb3fad"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
 ]
 
 [[package]]
@@ -938,8 +966,9 @@ dependencies = [
  "embassy-usb-synopsys-otg",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
- "embedded-io",
+ "embedded-io 0.7.1",
  "embedded-io-async",
+ "embedded-sdmmc",
  "sdio",
 ]
 
@@ -962,6 +991,7 @@ dependencies = [
  "embassy-usb",
  "embassy-usb-synopsys-otg",
  "embedded-hal 1.0.0",
+ "embedded-sdmmc",
  "log",
  "nerdbank-gitversioning",
  "rpi-hal",
@@ -1435,7 +1465,7 @@ dependencies = [
  "byteorder",
  "critical-section",
  "document-features",
- "heapless",
+ "heapless 0.9.4",
  "log",
  "xarxa-driver",
 ]
