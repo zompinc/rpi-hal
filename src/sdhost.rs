@@ -9,7 +9,7 @@
 //! the data: [`Sd::write`] waits until the card has finished programming, so
 //! a write that returned survives a power cut.
 //!
-//! With the `fat` feature, [`SdBlockDevice`] is `embedded-sdmmc`'s
+//! With the `fat` feature, `SdBlockDevice` is `embedded-sdmmc`'s
 //! `BlockDevice`, for FAT file access.
 //!
 //! Register names and the reset sequence follow Linux's `bcm2835` MMC
