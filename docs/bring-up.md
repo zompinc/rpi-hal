@@ -41,7 +41,7 @@ The probe then brought the card up in 30 ms at 4-bit, 25 MHz, and read `0x1542a9
 | SOCSRAM            | `0x18004000`                       | `0x18004000`        |
 | RAM                | 4 banks of 128 KiB = 512 KiB       | 512 KiB             |
 
-The layout is identical to the Pico W's chip, so `cyw43` support for it is small: a chip type that reuses the 43439's layout and bring-up, with ChipCommon ID 43430 (embassy-rs/embassy#7671).
+The layout is identical to the Pico W's chip, so `cyw43` support for it is small: a chip type that reuses the 43439's layout and bring-up, with ChipCommon ID 43430 (merged in embassy-rs/embassy#7673).
 
 ## Atomics need the MMU
 
@@ -56,7 +56,7 @@ With an executor, a time driver on the 1 MHz system timer and the new chip type,
 Two things differ from the Pico W:
 
 - **The CLM has no worldwide `XX` code.** The NVRAM sets `ccode=ALL`, and setting `XX` (what `cyw43::Config::default()` uses) fails with `BCME_BADARG`. Naming a real country works.
-- **WPA2 does not work yet.** A laptop associates with a WPA2 access point, then times out in the key exchange. The firmware's version string says why: Raspberry Pi builds it for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator or supplicant. The Pico W's firmware is built with `idauth` and `idsup`. No published firmware for this chip revision includes them, so the handshake would have to run on the Pi (zompinc/rpi-hal#6).
+- **WPA2 does not work yet.** A laptop associates with a WPA2 access point, then times out in the key exchange. The firmware's version string says why: Raspberry Pi builds it for Linux, where `hostapd` and `wpa_supplicant` run the four-way handshake, so it has no built-in authenticator or supplicant. The Pico W's firmware is built with `idauth` and `idsup`. No published firmware for this chip revision includes them, so the handshake has to run on the Pi. It does now, in `cyw43`'s `host-auth` feature (embassy-rs/embassy#7679); the README's `wifi_ap` section has the details.
 
 ## Tooling: no more SD card swaps
 
@@ -81,7 +81,10 @@ The GPU firmware's boot dominates. Trimming it (the cut-down `start_cd.elf`, a s
 
 ## What's next
 
-- The `cyw43` chip support, once embassy's maintainers answer embassy-rs/embassy#7671.
-- Bluetooth over the PL011, for zompinc/bt-classic.
-- The USB device controller (DWC2).
-- WPA2, only if it's wanted upstream or needed (zompinc/rpi-hal#6).
+The chip support, Bluetooth over the PL011, the USB device controller and WPA2 have all landed (see the README). Still open:
+
+- Measure power-on to joinable access point with `wifi_ap` booting from the SD card (estimated at about 2.9 s).
+- Test RFCOMM over `bt-classic` with a phone running Android Auto.
+- Find why a fast USB transfer within about 1 s of enumeration can lose a packet or two (needs a USBPcap capture).
+- Find why `cyw43` init fails with SDIO at 50 MHz.
+- Trim the GPU firmware's boot.
