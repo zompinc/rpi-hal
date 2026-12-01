@@ -81,10 +81,7 @@ The GPU firmware's boot dominates. Trimming it (the cut-down `start_cd.elf`, a s
 
 ## What's next
 
-The chip support, Bluetooth over the PL011, the USB device controller and WPA2 have all landed (see the README). Still open:
+The chip support, Bluetooth over the PL011, the USB device controller and WPA2 have all landed (see the README). The aa-dongle firmware, built on them, measured the AP up 3.5-3.6 s after power-on, ran RFCOMM to a phone on every boot, and saw no USB loss after enumeration. Still open:
 
-- Measure power-on to joinable access point with `wifi_ap` booting from the SD card (estimated at about 2.9 s).
-- Test RFCOMM over `bt-classic` with a phone running Android Auto.
-- Find why a fast USB transfer within about 1 s of enumeration can lose a packet or two (needs a USBPcap capture).
 - Find why `cyw43` init fails with SDIO at 50 MHz.
 - Trim the GPU firmware's boot.
