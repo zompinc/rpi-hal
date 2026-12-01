@@ -33,8 +33,16 @@ done
 
 # NVRAM as the chip takes it: the text file's settings, NUL-separated, an
 # extra NUL at the end, padded with NULs to a multiple of 4 bytes.
+#
+# btc_mode=0 turns off the firmware's WiFi/Bluetooth coexistence. With
+# Raspberry Pi's btc_mode=1, an active BR/EDR link to a phone held the
+# phone's TCP stream to the AP under ~1 Mbit/s (measured in aa-dongle,
+# where Android Auto then dropped within 70 s); with 0 it runs at full
+# rate and Bluetooth still pairs and connects.
 nvram=$out/nvram.bin
-grep -v '^#' "$out/brcmfmac43436-sdio.txt" | grep -v '^[[:space:]]*$' | tr '\n' '\0' > "$nvram"
+grep -q '^btc_mode=' "$out/brcmfmac43436-sdio.txt"
+grep -v '^#' "$out/brcmfmac43436-sdio.txt" | grep -v '^[[:space:]]*$' |
+  sed 's/^btc_mode=.*/btc_mode=0/' | tr '\n' '\0' > "$nvram"
 printf '\0' >> "$nvram"
 while [ $(($(wc -c < "$nvram") % 4)) -ne 0 ]; do
   printf '\0' >> "$nvram"
